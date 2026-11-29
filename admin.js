@@ -19,7 +19,7 @@ const toLocalInput = (d) => { if (!d) return ''; const x = new Date(d); const p 
 function admShell(active, title, inner, actions = '') {
   const L = [
     ['sec', 'Ringkasan'], ['dashboard', '📊', 'Dashboard'],
-    ['sec', 'Peserta'], ['students', '👥', 'Data santri'], ['waves', '🗂️', 'Gelombang & kursus'], ['schedules', '📅', 'Jadwal latihan'],
+    ['sec', 'Peserta'], ['students', '👥', 'Santri, guru & umum'], ['waves', '🗂️', 'Gelombang & kursus'], ['schedules', '📅', 'Jadwal latihan'],
     ['sec', 'Materi'], ['materials', '🎬', 'Materi & soal'],
     ['sec', 'Penilaian'], ['scores', '📝', 'Nilai'], ['reports', '📑', 'Laporan & evaluasi'],
     ['sec', 'Sistem'], ['settings', '⚙️', 'Pengaturan']
@@ -67,7 +67,7 @@ route(/^\/admin\/dashboard$/, async () => {
   const mb = (b) => b == null ? '–' : b > 1e9 ? num(b / 1e9, 2) + ' GB' : num(b / 1e6, 1) + ' MB';
   const lvTable = (lang) => [1, 2, 3].map((l) => `<div class="row between" style="padding:6px 0">${lvChip(lang, l)}<b>${num(d.levels?.[lang]?.[l] || 0)} santri</b></div>`).join('');
   body().innerHTML = `<div class="grid g4">
-      <div class="kpi"><div class="lbl">Santri terdaftar</div><div class="val">${num(d.students_total)}</div><div class="sub">${num(d.students_activated)} sudah aktivasi</div></div>
+      <div class="kpi"><div class="lbl">Santri terdaftar</div><div class="val">${num(d.students_total)}</div><div class="sub">${num(d.students_activated)} sudah aktivasi · ${num(d.guru_total || 0)} guru · ${num(d.umum_total || 0)} umum</div></div>
       <div class="kpi"><div class="lbl">Aktif 7 hari</div><div class="val">${num(d.active_7d)}</div><div class="sub">santri berlatih pekan ini</div></div>
       <div class="kpi"><div class="lbl">Pengerjaan 7 hari</div><div class="val">${num(d.attempts_7d)}</div><div class="sub">${num(d.attempts_today)} hari ini</div></div>
       <div class="kpi"><div class="lbl">Rata-rata nilai 7 hari</div><div class="val">${num(d.avg_7d, 1)}</div><div class="sub">${num(d.pass_rate_7d, 0)}% mencapai KKM</div></div></div>
@@ -83,23 +83,32 @@ route(/^\/admin\/dashboard$/, async () => {
 });
 
 /* ---------- santri ---------- */
+const KINDS = { santri: 'Santri', guru: 'Guru', umum: 'Umum' };
 function studentForm(s = {}) {
-  return `<form id="sf" class="col"><div class="grid g2"><label class="f">Nomor stambuk / pendaftaran<input class="inp" name="stambuk" value="${esc(s.stambuk || '')}" required></label><label class="f">Kelas KMI<select class="inp" name="kelas" required>${[1, 2, 3, 4, 5, 6].map((k) => `<option value="${k}" ${s.kelas === k ? 'selected' : ''}>Kelas ${k} (${k <= 3 ? k + ' SMP' : k - 3 + ' SMA'})</option>`).join('')}</select></label></div>
+  const kd = s.kind || 'santri';
+  return `<form id="sf" class="col"><div class="grid g2"><label class="f">Jenis akun<select class="inp" name="kind" id="kd">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${kd === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label class="f">Status<select class="inp" name="active"><option value="true" ${s.active !== false ? 'selected' : ''}>Aktif</option><option value="false" ${s.active === false ? 'selected' : ''}>Nonaktif</option></select></label></div>
     <label class="f">Nama lengkap<input class="inp" name="full_name" value="${esc(s.full_name || '')}" required></label>
-    <div class="grid g2"><label class="f">Asal daerah<input class="inp" name="origin" value="${esc(s.origin || '')}" placeholder="contoh: Kediri, Jawa Timur"></label><label class="f">Jenis kelamin<select class="inp" name="gender"><option value="">–</option><option value="L" ${s.gender === 'L' ? 'selected' : ''}>Laki-laki</option><option value="P" ${s.gender === 'P' ? 'selected' : ''}>Perempuan</option></select></label></div>
-    <div class="grid g2"><label class="f">Kamar / asrama<input class="inp" name="room" value="${esc(s.room || '')}"></label><label class="f">Status<select class="inp" name="active"><option value="true" ${s.active !== false ? 'selected' : ''}>Aktif</option><option value="false" ${s.active === false ? 'selected' : ''}>Nonaktif</option></select></label></div>
+    <div class="grid g2 k-santri"><label class="f">Stambuk pendek<input class="inp" name="stambuk" value="${esc(kd === 'santri' ? s.stambuk || '' : '')}"></label><label class="f">Stambuk panjang<input class="inp" name="stambuk2" value="${esc(s.stambuk2 || '')}" placeholder="contoh: 1.47.90256"></label></div>
+    <div class="grid g2 k-santri"><label class="f">Kelas KMI<select class="inp" name="kelas"><option value="">–</option>${[1, 2, 3, 4, 5, 6].map((k) => `<option value="${k}" ${s.kelas === k ? 'selected' : ''}>Kelas ${k}</option>`).join('')}</select></label><label class="f">Rombel<input class="inp" name="rombel" value="${esc(s.rombel || '')}" placeholder="contoh: 1B, 3 Int C"></label></div>
+    <div class="grid g2 k-guru"><label class="f">Tahun pengabdian<input class="inp" name="thn" value="${esc(s.thn || '')}" placeholder="I, II, III, …"></label><label class="f">Bagian / kamar<input class="inp" name="bagian" value="${esc(s.bagian || '')}"></label></div>
+    <div class="grid g2 k-umum"><label class="f">Nama pengguna<input class="inp" name="username" value="${esc(s.username || '')}" autocomplete="off"></label><label class="f">${s.id ? 'Kata sandi baru (kosongkan jika tidak diubah)' : 'Kata sandi (min. 6 karakter)'}<input class="inp" type="password" name="password" autocomplete="new-password"></label></div>
+    <div class="grid g2"><label class="f">Asal daerah / instansi<input class="inp" name="origin" value="${esc(s.origin || '')}" placeholder="contoh: Kediri, Jawa Timur"></label><label class="f">Kamar / asrama<input class="inp" name="room" value="${esc(s.room || '')}"></label></div>
     <label class="f">Catatan<textarea class="inp" name="notes">${esc(s.notes || '')}</textarea></label>
-    ${s.id ? '' : '<small class="muted">Level awal otomatis sesuai kelas: kelas 1–2 → Basith/Easy, 3–4 → Mutawassith/Medium, 5–6 → Murakkab/Hard.</small>'}
+    ${s.id ? '' : '<small class="muted">Level awal otomatis: santri sesuai kelas (1–2 → Basith/Easy, 3–4 → Mutawassith/Medium, 5–6 → Murakkab/Hard), guru semua level terbuka, peserta umum mulai dari Basith/Easy.</small>'}
     <div class="row end"><button class="btn">Simpan</button></div></form>`;
 }
 function openStudentModal(s, onDone) {
   modal({
-    title: s && s.id ? 'Ubah data santri' : 'Tambah santri', body: studentForm(s || {}),
+    title: s && s.id ? 'Ubah data peserta' : 'Tambah peserta', body: studentForm(s || {}),
     onMount: (m) => {
+      const sync = () => { const k = $('#kd', m.el).value; ['santri', 'guru', 'umum'].forEach((x) => $$('.k-' + x, m.el).forEach((el) => { el.style.display = x === k ? '' : 'none'; })); };
+      $('#kd', m.el).onchange = sync; sync();
       $('#sf', m.el).onsubmit = async (e) => {
         e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
-        const data = { ...f, kelas: Number(f.kelas), active: f.active === 'true' }; if (s && s.id) data.id = s.id;
-        try { await admRpc('lab_admin_save_student', { p_data: data }); toast('Data santri tersimpan.', 'ok'); m.close(); onDone && onDone(); } catch (er) { toast(errMsg(er), 'bad'); }
+        const data = { ...f, kelas: f.kelas ? Number(f.kelas) : null, active: f.active === 'true' }; if (s && s.id) data.id = s.id;
+        if (!data.password) delete data.password;
+        try { await admRpc('lab_admin_save_student', { p_data: data }); toast('Data tersimpan.', 'ok'); m.close(); onDone && onDone(); } catch (er) { toast(errMsg(er), 'bad'); }
       };
     }
   });
@@ -112,23 +121,25 @@ function parseCSV(text) {
   const split = (line) => { const out = []; let cur = '', q = false; for (let i = 0; i < line.length; i++) { const c = line[i]; if (q) { if (c === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; } else if (c === '"') q = true; else if (c === d) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out.map((x) => x.trim()); };
   const rows = lines.map(split);
   const norm = (s) => s.toLowerCase().replace(/[^a-z]/g, '');
-  const MAP = { stambuk: ['stambuk', 'nostambuk', 'nomorstambuk', 'nis', 'nopendaftaran', 'nomorpendaftaran', 'nomor', 'no', 'noinduk'], full_name: ['nama', 'namalengkap', 'name', 'fullname', 'namasantri'], kelas: ['kelas', 'class', 'kls'], origin: ['asal', 'asaldaerah', 'daerah', 'origin', 'kota', 'alamat'], gender: ['jk', 'jeniskelamin', 'gender', 'lp'], room: ['kamar', 'asrama', 'room', 'rayon'] };
+  const MAP = { stambuk: ['stambuk', 'stambukpendek', 'nostambuk', 'nomorstambuk', 'nis', 'nopendaftaran', 'nomorpendaftaran', 'noinduk', 'nomor'], stambuk2: ['stambukpanjang', 'stambuk2', 'stambuklengkap'], absen: ['noabsen', 'absen', 'nomorabsen'], full_name: ['nama', 'namalengkap', 'name', 'fullname', 'namasantri'], kelas: ['kelas', 'class', 'kls'], origin: ['asal', 'asaldaerah', 'daerah', 'origin', 'kota', 'alamat'], gender: ['jk', 'jeniskelamin', 'gender', 'lp'], room: ['kamar', 'asrama', 'room', 'rayon'] };
   const head = rows[0].map(norm); const idx = {};
-  for (const k in MAP) { const i = head.findIndex((x) => MAP[k].includes(x)); if (i >= 0) idx[k] = i; }
+  for (const k in MAP) { for (const name of MAP[k]) { const i = head.indexOf(name); if (i >= 0) { idx[k] = i; break; } } }
+  if (idx.stambuk != null && idx.stambuk2 == null) { const j = head.findIndex((x, i) => i !== idx.stambuk && x === head[idx.stambuk]); if (j >= 0) idx.stambuk2 = j; }
   let data = rows;
   if (idx.stambuk != null && idx.full_name != null) data = rows.slice(1); else Object.assign(idx, { stambuk: 0, full_name: 1, kelas: 2, origin: 3 });
   const roman = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6 };
   return data.map((r) => {
     const kraw = String(r[idx.kelas] ?? '').trim(); const km = kraw.match(/\d+/); let kelas = km ? Number(km[0]) : roman[kraw.toLowerCase().replace(/kelas\s*/, '')] || null;
     let g = idx.gender != null ? String(r[idx.gender] || '').trim().toUpperCase()[0] : ''; if (g !== 'L' && g !== 'P') g = '';
-    return { stambuk: r[idx.stambuk] || '', full_name: r[idx.full_name] || '', kelas, origin: idx.origin != null ? r[idx.origin] || '' : '', gender: g, room: idx.room != null ? r[idx.room] || '' : '' };
+    const s2 = idx.stambuk2 != null ? String(r[idx.stambuk2] || '').trim() : ''; const m2 = s2.match(/^\d+\.\d+\.(\d+)$/);
+    return { stambuk: m2 ? m2[1] : r[idx.stambuk] || '', stambuk2: s2, full_name: r[idx.full_name] || '', kelas, rombel: /[a-z]/i.test(kraw) && !/^kelas/i.test(kraw) ? kraw : '', absen: idx.absen != null ? r[idx.absen] || '' : '', origin: idx.origin != null ? r[idx.origin] || '' : '', gender: g, room: idx.room != null ? r[idx.room] || '' : '' };
   }).filter((r) => r.stambuk || r.full_name);
 }
 function openImportModal(onDone) {
   let rows = [];
   modal({
     title: 'Impor data santri', wide: true,
-    body: `<p class="muted">Tempel dari Excel/Google Sheet atau unggah berkas CSV. Kolom yang dikenali: <b>stambuk, nama, kelas, asal</b>, serta opsional <b>jk</b> dan <b>kamar</b>. Baris pertama boleh berisi judul kolom. Stambuk yang sudah ada akan diperbarui, bukan digandakan.</p>
+    body: `<p class="muted">Tempel dari Excel/Google Sheet atau unggah berkas CSV. Kolom yang dikenali: <b>stambuk, nama, kelas, asal/daerah</b>, serta opsional <b>stambuk panjang</b> (kolom stambuk kedua), <b>no absen</b>, <b>jk</b>, dan <b>kamar</b>. Kelas boleh berisi rombel, mis. <b>1B</b> atau <b>3 Int C</b>. Jika ada stambuk panjang, stambuk pendek otomatis diambil dari angka terakhirnya (1.47.<b>90256</b> → 90256). Baris pertama boleh berisi judul kolom. Stambuk yang sudah ada akan diperbarui, bukan digandakan.</p>
       <div class="row mb8"><button class="btn ghost sm" id="tpl">Unduh templat CSV</button><input type="file" id="csvf" accept=".csv,.txt" class="inp" style="max-width:320px"></div>
       <textarea class="inp" id="csvt" style="min-height:160px;font-family:ui-monospace,monospace;font-size:13px" placeholder="stambuk;nama;kelas;asal&#10;2025001;Ahmad Fauzi;1;Kediri&#10;2025002;Muhammad Rizki;2;Magelang"></textarea>
       <div class="row between mt8"><label class="f" style="min-width:260px">Masukkan ke gelombang (opsional)<select class="inp" id="iw"><option value="">– tidak –</option></select></label><div id="prev" class="muted"></div></div>
@@ -139,12 +150,12 @@ function openImportModal(onDone) {
       const upd = () => {
         rows = parseCSV($('#csvt', el).value); const bad = rows.filter((r) => !r.stambuk || !r.full_name || !(r.kelas >= 1 && r.kelas <= 6));
         $('#prev', el).innerHTML = rows.length ? `<b>${rows.length}</b> baris terbaca${bad.length ? ` · <span style="color:var(--bad)">${bad.length} baris tidak lengkap akan dilewati</span>` : ''}` : '';
-        $('#ptbl', el).innerHTML = rows.length ? `<div class="tbl-wrap" style="max-height:220px"><table class="tbl"><thead><tr><th>Stambuk</th><th>Nama</th><th>Kelas</th><th>Asal</th><th>JK</th></tr></thead><tbody>${rows.slice(0, 50).map((r) => `<tr><td>${esc(r.stambuk)}</td><td>${esc(r.full_name)}</td><td>${r.kelas ?? '<span class="chip bad">?</span>'}</td><td>${esc(r.origin)}</td><td>${esc(r.gender)}</td></tr>`).join('')}</tbody></table></div>` : '';
+        $('#ptbl', el).innerHTML = rows.length ? `<div class="tbl-wrap" style="max-height:220px"><table class="tbl"><thead><tr><th>Stambuk</th><th>Stambuk panjang</th><th>Nama</th><th>Kelas</th><th>Asal</th></tr></thead><tbody>${rows.slice(0, 50).map((r) => `<tr><td>${esc(r.stambuk)}</td><td>${esc(r.stambuk2)}</td><td>${esc(r.full_name)}</td><td>${r.kelas ? esc(r.rombel || r.kelas) : '<span class="chip bad">?</span>'}</td><td>${esc(r.origin)}</td></tr>`).join('')}</tbody></table></div>` : '';
         $('#doimp', el).disabled = !rows.length;
       };
       $('#csvt', el).oninput = upd;
       $('#csvf', el).onchange = (e) => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { $('#csvt', el).value = rd.result; upd(); }; rd.readAsText(f); };
-      $('#tpl', el).onclick = () => download('templat-santri.csv', 'stambuk;nama;kelas;asal;jk;kamar\n2025001;Ahmad Fauzi;1;Kediri;L;Al-Azhar 3\n2025002;Muhammad Rizki;4;Magelang;L;Mesir 1');
+      $('#tpl', el).onclick = () => download('templat-santri.csv', 'stambuk;stambuk panjang;nama;kelas;asal;no absen\n90256;1.47.90256;Ahmad Fikri;1B;Indramayu;1\n89775;1.46.89775;Ahmad Kanzan;3 Int B;Lombok Barat;1');
       $('#doimp', el).onclick = async (e) => {
         e.target.disabled = true; e.target.textContent = 'Mengimpor…';
         try { const r = await admRpc('lab_admin_import_students', { p_rows: rows.filter((x) => x.stambuk && x.full_name && x.kelas >= 1 && x.kelas <= 6), p_wave: nz($('#iw', el).value) ? Number($('#iw', el).value) : null }); toast(`Impor selesai: ${r.inserted} baru, ${r.updated} diperbarui${r.skipped ? ', ' + r.skipped + ' dilewati' : ''}.`, 'ok'); m.close(); onDone && onDone(); } catch (er) { toast(errMsg(er), 'bad'); e.target.disabled = false; e.target.textContent = 'Impor'; }
@@ -152,19 +163,49 @@ function openImportModal(onDone) {
     }
   });
 }
+function openGuruImportModal(onDone) {
+  let rows = [];
+  modal({
+    title: 'Impor data guru', wide: true,
+    body: `<p class="muted">Tempel dari Excel dengan kolom <b>nama; thn; daerah; bagian</b>. Guru masuk ke aplikasi dengan memilih tahun pengabdian lalu namanya. Nama yang sudah ada akan diperbarui.</p>
+      <textarea class="inp" id="gt" style="min-height:180px;font-family:ui-monospace,monospace;font-size:13px" placeholder="nama;thn;daerah;bagian&#10;Soleh Solehuddin;VI;Banyuasin;Staf Pengasuhan Santri"></textarea>
+      <div id="gprev" class="muted mt8"></div><div class="row end mt16"><button class="btn" id="gdo" disabled>Impor</button></div>`,
+    onMount: (m) => {
+      const el = m.el;
+      $('#gt', el).oninput = () => {
+        const lines = $('#gt', el).value.replace(/\r/g, '').split('\n').filter((l) => l.trim());
+        const d = lines[0] && lines[0].includes('\t') ? '\t' : ';';
+        const norm = (x) => x.toLowerCase().replace(/[^a-z]/g, '');
+        let cols = lines.map((l) => l.split(d).map((x) => x.trim()));
+        let ix = { full_name: 0, thn: 1, origin: 2, bagian: 3 };
+        if (cols[0] && cols[0].some((c) => ['nama', 'name'].includes(norm(c)))) {
+          const h = cols[0].map(norm); ix = { full_name: h.findIndex((x) => ['nama', 'name', 'namalengkap'].includes(x)), thn: h.findIndex((x) => ['thn', 'tahun', 'tahunpengabdian'].includes(x)), origin: h.findIndex((x) => ['daerah', 'asal', 'origin'].includes(x)), bagian: h.findIndex((x) => ['bagian', 'kamar', 'staf'].includes(x)) };
+          cols = cols.slice(1);
+        }
+        rows = cols.map((c) => ({ full_name: c[ix.full_name] || '', thn: ix.thn >= 0 ? c[ix.thn] || '' : '', origin: ix.origin >= 0 ? c[ix.origin] || '' : '', bagian: ix.bagian >= 0 ? c[ix.bagian] || '' : '' })).filter((r) => r.full_name && !/^\d+$/.test(r.full_name));
+        $('#gprev', el).innerHTML = rows.length ? `<b>${rows.length}</b> guru terbaca` : '';
+        $('#gdo', el).disabled = !rows.length;
+      };
+      $('#gdo', el).onclick = async (e) => {
+        e.target.disabled = true;
+        try { const r = await admRpc('lab_admin_import_guru', { p_rows: rows }); toast(`Impor guru selesai: ${r.inserted} baru, ${r.updated} diperbarui.`, 'ok'); m.close(); onDone && onDone(); } catch (er) { toast(errMsg(er), 'bad'); e.target.disabled = false; }
+      };
+    }
+  });
+}
 route(/^\/admin\/students$/, async () => {
   if (!needAdmin()) return; await loadAdm();
-  const F = A.st || (A.st = { q: '', kelas: '', wave: '' });
-  admShell('students', 'Data santri', spinner(), `<button class="btn ghost sm" id="exp">Ekspor CSV</button>${isAdmin() ? '<button class="btn ghost sm" id="imp">Impor</button><button class="btn sm" id="add">+ Tambah santri</button>' : ''}`);
+  const F = A.st || (A.st = { q: '', kelas: '', wave: '', kind: 'santri' });
+  admShell('students', 'Data peserta', spinner(), `<button class="btn ghost sm" id="exp">Ekspor CSV</button>${isAdmin() ? '<button class="btn ghost sm" id="imp">Impor santri</button><button class="btn ghost sm" id="impg">Impor guru</button><button class="btn sm" id="add">+ Tambah</button>' : ''}`);
   const waves = await getWaves(true);
-  body().innerHTML = `<div class="filters mb16"><label class="f" style="flex:1;min-width:220px">Cari<input class="inp" id="q" placeholder="Nama, stambuk, atau asal" value="${esc(F.q)}"></label><label class="f">Kelas<select class="inp" id="k">${kelasOpts(F.kelas)}</select></label><label class="f">Gelombang<select class="inp" id="w">${waveOpts(waves, F.wave)}</select></label></div>
+  body().innerHTML = `<div class="filters mb16"><label class="f">Jenis<select class="inp" id="kd"><option value="">Semua</option>${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${F.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label><label class="f" style="flex:1;min-width:220px">Cari<input class="inp" id="q" placeholder="Nama, stambuk, rombel, bagian, atau asal" value="${esc(F.q)}"></label><label class="f">Kelas<select class="inp" id="k">${kelasOpts(F.kelas)}</select></label><label class="f">Gelombang<select class="inp" id="w">${waveOpts(waves, F.wave)}</select></label></div>
     <div class="row between mb8"><div id="cnt" class="muted"></div><div class="row" id="bulk" style="display:none"><select class="inp" id="bw" style="width:auto">${waveOpts(waves, '', 'Pilih gelombang…')}</select><button class="btn sm" id="bwAdd">Masukkan ke gelombang</button></div></div><div id="tb">${spinner()}</div>`;
   let rows = [];
-  const load = async () => { $('#tb').innerHTML = spinner(); rows = await admRpc('lab_admin_students', { p_q: nz(F.q), p_kelas: F.kelas ? Number(F.kelas) : null, p_wave: F.wave ? Number(F.wave) : null }); draw(); };
+  const load = async () => { $('#tb').innerHTML = spinner(); rows = await admRpc('lab_admin_students', { p_q: nz(F.q), p_kelas: F.kelas ? Number(F.kelas) : null, p_wave: F.wave ? Number(F.wave) : null, p_kind: F.kind || null }); draw(); };
   const draw = () => {
-    $('#cnt').innerHTML = `<b>${rows.length}</b> santri · ${rows.filter((r) => r.activated_at).length} sudah aktivasi`;
-    $('#tb').innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th><input type="checkbox" id="all"></th><th>Stambuk</th><th>Nama</th><th>Kelas</th><th>Asal</th><th>Level Arab</th><th>Level Inggris</th><th class="num">XP</th><th class="num">Latihan</th><th class="num">Rata-rata</th><th>Terakhir aktif</th><th>Status</th></tr></thead><tbody>
-      ${rows.length ? rows.map((r) => `<tr class="click" data-id="${r.id}"><td onclick="event.stopPropagation()"><input type="checkbox" class="ck" value="${r.id}"></td><td><b>${esc(r.stambuk)}</b></td><td>${esc(r.full_name)}</td><td>${r.kelas}</td><td>${esc(r.origin || '')}</td><td>${lvChip('ar', r.unlocked_ar)}</td><td>${lvChip('en', r.unlocked_en)}</td><td class="num">${num(r.xp)}</td><td class="num">${num(r.attempts)}</td><td class="num">${num(r.avg, 1)}</td><td>${r.last_active ? fmtD(r.last_active) : '–'}</td><td>${!r.active ? '<span class="chip gray">Nonaktif</span>' : r.activated_at ? '<span class="chip ok">Aktif</span>' : '<span class="chip warn">Belum aktivasi</span>'}</td></tr>`).join('') : '<tr><td colspan="12" class="empty">Belum ada data santri. Klik “Impor” atau “Tambah santri”.</td></tr>'}</tbody></table></div>`;
+    $('#cnt').innerHTML = `<b>${rows.length}</b> ${F.kind ? KINDS[F.kind].toLowerCase() : 'peserta'} · ${rows.filter((r) => r.activated_at).length} sudah pernah masuk`;
+    $('#tb').innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th><input type="checkbox" id="all"></th><th>Stambuk / akun</th><th>Nama</th><th>Kelas / tahun</th><th>Asal</th><th>Level Arab</th><th>Level Inggris</th><th class="num">XP</th><th class="num">Latihan</th><th class="num">Rata-rata</th><th>Terakhir aktif</th><th>Status</th></tr></thead><tbody>
+      ${rows.length ? rows.map((r) => `<tr class="click" data-id="${r.id}"><td onclick="event.stopPropagation()"><input type="checkbox" class="ck" value="${r.id}"></td><td>${r.kind === 'santri' ? `<b>${esc(r.stambuk)}</b>${r.stambuk2 ? `<br><small class="muted">${esc(r.stambuk2)}</small>` : ''}` : r.kind === 'umum' ? `<span class="chip">Umum</span> <small>@${esc(r.username || '')}</small>` : '<span class="chip gray">Guru</span>'}</td><td>${esc(r.full_name)}${r.kind === 'guru' && r.bagian ? `<br><small class="muted">${esc(r.bagian)}</small>` : ''}</td><td>${r.kind === 'guru' ? 'Thn ' + esc(r.thn || '–') : esc(r.rombel || r.kelas || '–')}</td><td>${esc(r.origin || '')}</td><td>${lvChip('ar', r.unlocked_ar)}</td><td>${lvChip('en', r.unlocked_en)}</td><td class="num">${num(r.xp)}</td><td class="num">${num(r.attempts)}</td><td class="num">${num(r.avg, 1)}</td><td>${r.last_active ? fmtD(r.last_active) : '–'}</td><td>${!r.active ? '<span class="chip gray">Nonaktif</span>' : r.activated_at ? '<span class="chip ok">Aktif</span>' : '<span class="chip warn">Belum aktivasi</span>'}</td></tr>`).join('') : '<tr><td colspan="12" class="empty">Belum ada data. Klik “Impor” atau “Tambah”.</td></tr>'}</tbody></table></div>`;
     $$('tr.click').forEach((tr) => { tr.onclick = () => go(`/admin/student/${tr.dataset.id}`); });
     const updBulk = () => { $('#bulk').style.display = $$('.ck:checked').length ? 'flex' : 'none'; };
     $$('.ck').forEach((c) => { c.onchange = updBulk; });
@@ -172,11 +213,13 @@ route(/^\/admin\/students$/, async () => {
   };
   let tmo; $('#q').oninput = (e) => { F.q = e.target.value; clearTimeout(tmo); tmo = setTimeout(load, 350); };
   $('#k').onchange = (e) => { F.kelas = e.target.value; load(); };
+  $('#kd').onchange = (e) => { F.kind = e.target.value; load(); };
   $('#w').onchange = (e) => { F.wave = e.target.value; load(); };
   $('#bwAdd').onclick = async () => { const w = $('#bw').value; if (!w) return toast('Pilih gelombang dulu.'); const ids = $$('.ck:checked').map((c) => c.value); try { const r = await admRpc('lab_admin_wave_add', { p_wave: Number(w), p_student_ids: ids, p_kelas: null }); toast(`${r.added} santri dimasukkan ke gelombang.`, 'ok'); load(); } catch (e) { handleErr(e); } };
   const add = $('#add'); if (add) add.onclick = () => openStudentModal(null, load);
   const imp = $('#imp'); if (imp) imp.onclick = () => openImportModal(load);
-  $('#exp').onclick = () => download(`santri-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(rows, [{ label: 'stambuk', get: 'stambuk' }, { label: 'nama', get: 'full_name' }, { label: 'kelas', get: 'kelas' }, { label: 'asal', get: 'origin' }, { label: 'jk', get: 'gender' }, { label: 'kamar', get: 'room' }, { label: 'level_arab', get: (r) => lvName('ar', r.unlocked_ar) }, { label: 'level_inggris', get: (r) => lvName('en', r.unlocked_en) }, { label: 'xp', get: 'xp' }, { label: 'jumlah_latihan', get: 'attempts' }, { label: 'rata_rata', get: (r) => r.avg == null ? '' : Number(r.avg).toFixed(1).replace('.', ',') }, { label: 'terakhir_aktif', get: 'last_active' }, { label: 'gelombang', get: (r) => (r.waves || []).join(', ') }]));
+  const impg = $('#impg'); if (impg) impg.onclick = () => openGuruImportModal(load);
+  $('#exp').onclick = () => download(`peserta-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(rows, [{ label: 'jenis', get: 'kind' }, { label: 'stambuk', get: (r) => r.kind === 'santri' ? r.stambuk : '' }, { label: 'stambuk_panjang', get: 'stambuk2' }, { label: 'nama_pengguna', get: 'username' }, { label: 'nama', get: 'full_name' }, { label: 'kelas', get: 'kelas' }, { label: 'rombel', get: 'rombel' }, { label: 'thn', get: 'thn' }, { label: 'bagian', get: 'bagian' }, { label: 'asal', get: 'origin' }, { label: 'jk', get: 'gender' }, { label: 'kamar', get: 'room' }, { label: 'level_arab', get: (r) => lvName('ar', r.unlocked_ar) }, { label: 'level_inggris', get: (r) => lvName('en', r.unlocked_en) }, { label: 'xp', get: 'xp' }, { label: 'jumlah_latihan', get: 'attempts' }, { label: 'rata_rata', get: (r) => r.avg == null ? '' : Number(r.avg).toFixed(1).replace('.', ',') }, { label: 'terakhir_aktif', get: 'last_active' }, { label: 'gelombang', get: (r) => (r.waves || []).join(', ') }]));
   load();
 });
 function attemptsTable(rows, withStudent) {
@@ -326,7 +369,8 @@ function qEditHTML(q, i, ar) {
   return `<div class="qedit" data-qi="${i}" data-id="${q.id || ''}"><div class="row between"><b>Soal ${i + 1}</b><div class="row"><select class="inp" data-k="skill" style="width:auto;padding:6px 10px">${Object.entries(SKILL).map(([k, v]) => `<option value="${k}" ${q.skill === k ? 'selected' : ''}>${v}</option>`).join('')}</select><button type="button" class="btn ghost sm" data-up>↑</button><button type="button" class="btn ghost sm" data-dn>↓</button><button type="button" class="btn danger sm" data-rm>Hapus</button></div></div>
     <textarea class="inp ${ar ? 'ar' : ''}" data-k="prompt" placeholder="Pertanyaan" style="min-height:60px">${esc(q.prompt || '')}</textarea>
     <div class="opts-e">${opts.map((o, j) => `<label><input type="radio" name="c${i}" value="${j}" ${q.correct === j ? 'checked' : ''} title="Tandai sebagai jawaban benar"><input class="inp ${ar ? 'ar' : ''}" data-o="${j}" value="${esc(o)}" placeholder="Pilihan ${'ABCD'[j]}${j > 2 ? ' (opsional)' : ''}"></label>`).join('')}</div>
-    <input class="inp" data-k="explanation" value="${esc(q.explanation || '')}" placeholder="Pembahasan singkat (bahasa Indonesia)"></div>`;
+    <input class="inp" data-k="explanation" value="${esc(q.explanation || '')}" placeholder="Pembahasan singkat (bahasa Indonesia)">
+    <div class="grid g2"><input class="inp" data-k="prompt_id" value="${esc(q.prompt_id || '')}" placeholder="Arti soal (bahasa Indonesia)"><input class="inp" data-k="options_id" value="${esc((q.options_id || []).join(' | '))}" placeholder="Arti pilihan, pisahkan dengan |"></div></div>`;
 }
 route(/^\/admin\/unit\/(new)\/(ar|en)\/(\d)$|^\/admin\/unit\/(\d+)$/, async (isNew, nlang, nlv, uid) => {
   if (!needAdmin()) return; await loadAdm();
@@ -362,7 +406,8 @@ route(/^\/admin\/unit\/(new)\/(ar|en)\/(\d)$|^\/admin\/unit\/(\d+)$/, async (isN
     const o = $$('[data-o]', el).map((x) => x.value.trim()); const c = $(`input[type=radio]:checked`, el);
     let ci = c ? Number(c.value) : 0; const opts = []; let corr = 0;
     o.forEach((t, j) => { if (t) { if (j === ci) corr = opts.length; opts.push(t); } });
-    return { id: el.dataset.id ? Number(el.dataset.id) : null, seq: i + 1, prompt: $('[data-k=prompt]', el).value.trim(), options: opts, correct: corr, explanation: $('[data-k=explanation]', el).value.trim(), skill: $('[data-k=skill]', el).value };
+    return { id: el.dataset.id ? Number(el.dataset.id) : null, seq: i + 1, prompt: $('[data-k=prompt]', el).value.trim(), options: opts, correct: corr, explanation: $('[data-k=explanation]', el).value.trim(), skill: $('[data-k=skill]', el).value,
+      prompt_id: $('[data-k=prompt_id]', el).value.trim(), options_id: (() => { const t = $('[data-k=options_id]', el).value.trim(); if (!t) return null; const parts = t.split('|').map((x) => x.trim()); return o.map((x, j) => (x ? parts[j] || '' : null)).filter((x) => x !== null); })() };
   });
   const drawQs = (list) => {
     qlist.innerHTML = list.map((q, i) => qEditHTML(q, i, ar)).join('') || '<div class="empty">Belum ada soal.</div>';
@@ -539,6 +584,7 @@ route(/^\/admin\/settings$/, async () => {
       <div class="grid g2"><label class="f">KKM / nilai lulus<input class="inp" type="number" min="1" max="100" name="pass_score" value="${st.pass_score ?? 75}"></label><label class="f">Unit minimal sebelum ujian<input class="inp" type="number" min="1" max="12" name="min_units_for_exam" value="${st.min_units_for_exam ?? 9}"></label></div>
       <div class="grid g3"><label class="f">Soal ujian Basith/Easy<input class="inp" type="number" name="ex1" value="${ex['1'] ?? 25}"></label><label class="f">Mutawassith/Medium<input class="inp" type="number" name="ex2" value="${ex['2'] ?? 30}"></label><label class="f">Murakkab/Hard<input class="inp" type="number" name="ex3" value="${ex['3'] ?? 35}"></label></div>
       <div class="grid g3"><label class="f">Soal kuis gabungan<input class="inp" type="number" name="quiz_questions" value="${st.quiz_questions ?? 12}"></label><label class="f">Waktu kuis (menit)<input class="inp" type="number" name="quiz_min" value="${Math.round((st.quiz_time_sec ?? 900) / 60)}"></label><label class="f">Waktu ujian (menit)<input class="inp" type="number" name="exam_min" value="${Math.round((st.exam_time_sec ?? 2400) / 60)}"></label></div>
+      <div class="grid g2"><label class="f">Kesempatan lihat arti soal per materi<input class="inp" type="number" min="0" max="20" name="translate_quota" value="${st.translate_quota ?? 3}"></label><label class="f">Pendaftaran akun umum<select class="inp" name="allow_register"><option value="true" ${st.allow_register !== false ? 'selected' : ''}>Dibuka</option><option value="false" ${st.allow_register === false ? 'selected' : ''}>Ditutup</option></select></label></div>
       <div class="grid g3"><label class="f">Nilai ★<input class="inp" type="number" name="s1" value="${th[0]}"></label><label class="f">Nilai ★★<input class="inp" type="number" name="s2" value="${th[1]}"></label><label class="f">Nilai ★★★<input class="inp" type="number" name="s3" value="${th[2]}"></label></div>
       ${isAdmin() ? '<div class="row end"><button class="btn">Simpan pengaturan</button></div>' : '<small class="muted">Hanya Admin yang bisa mengubah pengaturan.</small>'}</form>
     <div class="card"><div class="card-h"><h3>Akun admin & guru</h3>${isAdmin() ? '<button class="btn sm" id="addA">+ Akun</button>' : ''}</div>
@@ -546,7 +592,7 @@ route(/^\/admin\/settings$/, async () => {
   const fs = $('#fset');
   if (isAdmin()) fs.onsubmit = async (e) => {
     e.preventDefault(); const f = Object.fromEntries(new FormData(fs));
-    const data = { app_name: f.app_name, institution: f.institution, pass_score: Number(f.pass_score), min_units_for_exam: Number(f.min_units_for_exam), exam_questions: { 1: Number(f.ex1), 2: Number(f.ex2), 3: Number(f.ex3) }, quiz_questions: Number(f.quiz_questions), quiz_time_sec: Number(f.quiz_min) * 60, exam_time_sec: Number(f.exam_min) * 60, star_thresholds: [Number(f.s1), Number(f.s2), Number(f.s3)] };
+    const data = { app_name: f.app_name, institution: f.institution, pass_score: Number(f.pass_score), min_units_for_exam: Number(f.min_units_for_exam), exam_questions: { 1: Number(f.ex1), 2: Number(f.ex2), 3: Number(f.ex3) }, quiz_questions: Number(f.quiz_questions), quiz_time_sec: Number(f.quiz_min) * 60, exam_time_sec: Number(f.exam_min) * 60, star_thresholds: [Number(f.s1), Number(f.s2), Number(f.s3)], translate_quota: Number(f.translate_quota), allow_register: f.allow_register === 'true' };
     try { await admRpc('lab_admin_save_settings', { p_data: data }); S.info = await rpc('lab_public_info'); toast('Pengaturan tersimpan.', 'ok'); } catch (er) { handleErr(er); }
   };
   const openA = (a = {}) => modal({ title: a.id ? 'Ubah akun' : 'Akun baru', body: `<form id="af" class="col"><label class="f">Nama lengkap<input class="inp" name="full_name" value="${esc(a.full_name || '')}" required></label><label class="f">Nama pengguna<input class="inp" name="username" value="${esc(a.username || '')}" required></label><label class="f">Peran<select class="inp" name="role"><option value="guru" ${a.role === 'guru' ? 'selected' : ''}>Guru</option><option value="admin" ${a.role === 'admin' ? 'selected' : ''}>Admin</option></select></label><label class="f">${a.id ? 'Kata sandi baru (kosongkan jika tidak diubah)' : 'Kata sandi (min. 8 karakter)'}<input class="inp" type="password" name="password" ${a.id ? '' : 'required minlength="8"'} autocomplete="new-password"></label><label class="check"><input type="checkbox" name="active" ${a.active !== false ? 'checked' : ''}> Akun aktif</label><div class="row end"><button class="btn">Simpan</button></div></form>`, onMount: (m) => {

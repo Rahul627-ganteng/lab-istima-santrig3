@@ -25,7 +25,10 @@ const num = (n, d = 0) => (n == null || n === '' || isNaN(n)) ? '–' : Number(n
 const initials = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 const firstName = (n) => String(n || '').trim().split(/\s+/)[0];
 const shortUrl = (u) => { try { const x = new URL(u); return x.hostname.replace(/^www\./, '') + (x.pathname.length > 1 ? '/…' : ''); } catch { return u; } };
-const kelasLabel = (k) => k ? `Kelas ${k} KMI · setara ${k <= 3 ? k + ' SMP' : (k - 3) + ' SMA'}` : '';
+const kelasLabel = (k, rb) => k ? `${T('Kelas')} ${rb || k}` : '';
+const whoLabel = (m) => !m ? '' : m.kind === 'guru' ? `${T('Guru tahun')} ${m.thn || '–'}` : m.kind === 'umum' ? T('Peserta umum') : kelasLabel(m.kelas, m.rombel);
+const shortWho = (m) => !m ? '' : m.kind === 'guru' ? `${T('Guru')} ${m.thn || ''}` : m.kind === 'umum' ? T('Umum') : `${T('Kls')} ${m.rombel || m.kelas}`;
+const idLabel = (m) => !m ? '' : m.kind === 'umum' ? '@' + (m.username || '') : m.kind === 'guru' ? (m.bagian || '') : [m.stambuk, m.stambuk2].filter(Boolean).join(' · ');
 const ytEmbed = (s) => { const m = String(s).match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/); return m ? `https://www.youtube-nocookie.com/embed/${m[1]}?rel=0&modestbranding=1` : null; };
 const videoSrc = (u) => u?.video_path ? `${CFG.SB_URL}/storage/v1/object/public/${CFG.BUCKET}/${u.video_path.split('/').map(encodeURIComponent).join('/')}` : (u?.video_url ? (ytEmbed(u.video_url) || u.video_url) : null);
 // jenis media: 'embed' (pemutar resmi sumber, mis. Brightcove/YouTube), 'audio' (mp3/m4a/rekaman), 'video' (mp4/webm)
@@ -106,6 +109,16 @@ const ERR = {
   BAD_DATA: 'Data belum lengkap atau tidak valid.',
   CANNOT_CHANGE_SELF: 'Kamu tidak bisa menurunkan, menonaktifkan, atau menghapus akunmu sendiri.',
   ATTEMPT_NOT_FOUND: 'Data pengerjaan tidak ditemukan.',
+  GURU_NOT_FOUND: 'Nama guru tidak ditemukan. Hubungi pengawas lab.',
+  CONFIRM_GURU: 'Centang dulu pernyataan bahwa kamu guru.',
+  REGISTER_CLOSED: 'Pendaftaran akun baru sedang ditutup.',
+  NAME_TOO_SHORT: 'Nama lengkap minimal 3 huruf.',
+  BAD_USERNAME: 'Nama pengguna 3–30 karakter: huruf kecil, angka, titik, atau garis bawah.',
+  PASSWORD_TOO_SHORT: 'Kata sandi minimal 6 karakter.',
+  USERNAME_TAKEN: 'Nama pengguna sudah dipakai. Coba yang lain.',
+  TRANSLATE_QUOTA: 'Kesempatan melihat arti soal di materi ini sudah habis.',
+  TRANSLATE_NOT_ALLOWED: 'Arti soal hanya bisa dilihat saat latihan unit.',
+  NO_TRANSLATION: 'Arti soal ini belum tersedia.',
   NOT_FOUND: 'Data tidak ditemukan.',
   'Failed to fetch': 'Tidak bisa terhubung ke server. Periksa koneksi internet.'
 };
@@ -196,7 +209,7 @@ async function render() {
   window.scrollTo(0, 0);
   for (const [re, fn] of ROUTES) {
     const m = h.match(re);
-    if (m) { try { await fn(...m.slice(1).map(decodeURIComponent)); } catch (e) { handleErr(e); } return; }
+    if (m) { try { await fn(...m.slice(1).map((x) => (x == null ? undefined : decodeURIComponent(x)))); } catch (e) { handleErr(e); } return; }
   }
   go('/');
 }
@@ -224,13 +237,21 @@ function shell(active, inner) {
   app.innerHTML = `<header class="topbar"><div class="topbar-in">${brandHTML('#/')}
     <nav class="nav">${nav.map(([k, href, t]) => `<a href="${href}" class="${active === k ? 'on' : ''}">${t}</a>`).join('')}</nav>
     <span class="spacer"></span>
-    ${me ? `<div class="userchip"><span class="xp">${num(me.xp)} XP</span><span class="uname"><b style="font-size:13px">${esc(firstName(me.full_name))}</b> <small>· Kls ${me.kelas}</small></span><div class="avatar">${esc(initials(me.full_name))}</div></div><button class="btn ghost sm" id="btnOut">Keluar</button>` : ''}
+    ${langPicker()}
+    ${me ? `<div class="userchip"><span class="xp">${num(me.xp)} XP</span><span class="uname"><b style="font-size:13px">${esc(firstName(me.full_name))}</b> <small>· ${esc(shortWho(me))}</small></span><div class="avatar">${esc(initials(me.full_name))}</div></div><button class="btn ghost sm" id="btnOut">Keluar</button>` : ''}
   </div></header><main class="page">${inner}</main><div class="foot">${esc(S.info?.institution || '')} · Materi bersumber dari VOA Learning English dan Al Jazeera Learning Arabic (sumber tercantum di setiap unit).</div>`;
   const b = $('#btnOut'); if (b) b.onclick = logoutStudent;
+  bindLangPicker();
 }
 
-/* ---------- LOGIN ---------- */
-route(/^\/login$/, async () => {
+/* ---------- LOGIN: santri (stambuk pendek/panjang) · guru (tahun → nama) · umum (akun + daftar) ---------- */
+function saveSession(t, msg) {
+  S.token = t.token; sessionStorage.setItem('lab_tok', t.token); S.me = null; idleAt = Date.now();
+  if (msg) toast(msg, 'ok');
+  go('/');
+}
+route(/^\/login(?:\/(santri|guru|umum|daftar))?$/, async (tab) => {
+  if (!['santri', 'guru', 'umum', 'daftar'].includes(tab)) tab = 'santri';
   S.practice = null;
   app.innerHTML = `<div class="login-wrap">
     <section class="login-side">
@@ -248,44 +269,126 @@ route(/^\/login$/, async () => {
       <small style="color:rgba(255,255,255,.6)">${esc(S.info?.institution || '')}</small>
       ${WAVE}
     </section>
-    <section class="login-main"><div class="login-box" id="lbox"></div></section>
+    <section class="login-main"><div class="login-box">
+      <div class="row between mb16"><span></span>${langPicker()}</div>
+      <div class="lang-tabs w100 mb16" id="ltabs"><button data-t="santri">Santri</button><button data-t="guru">Guru</button><button data-t="umum">Umum</button></div>
+      <div id="lbox"></div></div></section>
   </div>`;
+  bindLangPicker();
   const box = $('#lbox');
-  const step1 = (err = '') => {
-    box.innerHTML = `<h2>Masuk ke akunmu</h2><p class="muted">Ketik nomor stambuk atau nomor pendaftaranmu.</p>
-      <form id="f1" class="col mt16"><label class="f">Nomor stambuk<input class="inp big" id="stb" autocomplete="off" inputmode="text" placeholder="contoh: 2025001" required></label>
-      ${err ? `<div class="chip bad" style="white-space:normal">${esc(err)}</div>` : ''}
-      <button class="btn lg w100">Lanjut</button></form>
+  const setTab = (t) => { $$('#ltabs button').forEach((x) => x.classList.toggle('on', x.dataset.t === (t === 'daftar' ? 'umum' : t))); };
+  $$('#ltabs button').forEach((x) => { x.onclick = () => { history.replaceState(null, '', '#/login/' + x.dataset.t); show(x.dataset.t); }; });
+  const errBox = (err) => err ? `<div class="chip bad" style="white-space:normal">${esc(err)}</div>` : '';
+
+  /* santri */
+  const santri1 = (err = '') => {
+    box.innerHTML = `<h2>Masuk sebagai santri</h2><p class="muted">Ketik stambuk pendek atau stambuk panjang.</p>
+      <form id="f1" class="col mt16"><label class="f">Nomor stambuk<input class="inp big" id="stb" autocomplete="off" inputmode="text" placeholder="90256 atau 1.47.90256" required></label>
+      ${errBox(err)}<button class="btn lg w100">Lanjut</button></form>
       <p class="muted mt24" style="font-size:13px">Belum terdaftar? Hubungi pengawas Laboratorium Komputer & Bahasa.</p>
-      <p class="mt8" style="font-size:13px"><a href="#/admin">Masuk sebagai admin/guru →</a></p>`;
+      <p class="mt8" style="font-size:13px"><a href="#/admin">Masuk ke panel admin →</a></p>`;
     const inp = $('#stb'); inp.focus();
     $('#f1').onsubmit = async (e) => {
       e.preventDefault(); const v = inp.value.trim(); if (!v) return;
       const btn = $('button', e.target); btn.disabled = true; btn.textContent = 'Memeriksa…';
       try {
         const r = await rpc('lab_lookup', { p_stambuk: v });
-        if (!r.found) return step1('Nomor stambuk tidak terdaftar. Periksa kembali atau hubungi pengawas lab.');
-        step2(v, r);
-      } catch (er) { step1(errMsg(er)); }
+        if (!r.found) return santri1('Nomor stambuk tidak terdaftar. Periksa kembali atau hubungi pengawas lab.');
+        santri2(v, r);
+      } catch (er) { santri1(errMsg(er)); }
     };
   };
-  const step2 = (stb, r) => {
+  const santri2 = (stb, r) => {
     box.innerHTML = `<h2>${r.activated ? 'Apakah ini kamu?' : 'Aktifkan akunmu'}</h2>
       <p class="muted">${r.activated ? 'Pastikan data di bawah ini benar sebelum masuk.' : 'Ini pertama kali kamu masuk. Periksa datamu, lalu aktifkan akun.'}</p>
-      <div class="card soft mt16"><div class="row"><div class="avatar lg">${esc(initials(r.full_name))}</div><div><h3 class="mb0">${esc(r.full_name)}</h3><div class="muted">${esc(kelasLabel(r.kelas))}</div><div class="muted">Asal: ${esc(r.origin || '–')}</div><div class="chip mt8">Stambuk ${esc(r.stambuk)}</div></div></div></div>
+      <div class="card soft mt16"><div class="row"><div class="avatar lg">${esc(initials(r.full_name))}</div><div><h3 class="mb0">${esc(r.full_name)}</h3><div class="muted">${esc(kelasLabel(r.kelas, r.rombel))}</div><div class="muted">${T('Asal')}: ${esc(r.origin || '–')}</div><div class="row mt8" style="gap:6px;flex-wrap:wrap"><span class="chip">${esc(r.stambuk)}</span>${r.stambuk2 ? `<span class="chip gray">${esc(r.stambuk2)}</span>` : ''}</div></div></div></div>
       <div class="row mt16"><button class="btn ghost" id="no">Bukan saya</button><button class="btn lg" id="yes" style="flex:1">${r.activated ? 'Ya, masuk' : 'Ya, aktifkan & masuk'}</button></div>`;
-    $('#no').onclick = () => step1();
+    $('#no').onclick = () => santri1();
     $('#yes').onclick = async (e) => {
       e.target.disabled = true;
-      try {
-        const t = await rpc('lab_login', { p_stambuk: stb });
-        S.token = t.token; sessionStorage.setItem('lab_tok', t.token); S.me = null; idleAt = Date.now();
-        if (!r.activated) toast('Akun aktif. Selamat datang!', 'ok');
-        go('/');
-      } catch (er) { toast(errMsg(er), 'bad'); e.target.disabled = false; }
+      try { saveSession(await rpc('lab_login', { p_stambuk: stb }), r.activated ? '' : 'Akun aktif. Selamat datang!'); }
+      catch (er) { toast(errMsg(er), 'bad'); e.target.disabled = false; }
     };
   };
-  step1();
+
+  /* guru */
+  const guru1 = async () => {
+    box.innerHTML = `<h2>Masuk sebagai guru</h2><p class="muted">Pilih tahun pengabdianmu.</p><div id="yrs" class="mt16">${spinner()}</div>`;
+    try {
+      const ys = await rpc('lab_guru_years');
+      $('#yrs').innerHTML = ys.length ? `<div class="yr-grid">${ys.map((y) => `<button class="yr" data-y="${esc(y.thn)}"><b>${esc(y.thn)}</b><small>${y.n} ${T('guru')}</small></button>`).join('')}</div>` : `<div class="empty">Data guru belum tersedia. Hubungi pengawas lab.</div>`;
+      $$('.yr').forEach((x) => { x.onclick = () => guru2(x.dataset.y); });
+    } catch (er) { $('#yrs').innerHTML = errBox(errMsg(er)); }
+  };
+  const guru2 = async (thn) => {
+    box.innerHTML = `<div class="row between"><h2 class="mb0">${T('Guru tahun')} ${esc(thn)}</h2><button class="btn ghost sm" id="back">← Ganti tahun</button></div>
+      <p class="muted">Pilih namamu.</p><input class="inp mt8" id="gq" placeholder="Cari nama…" autocomplete="off"><div id="glist" class="glist mt8">${spinner()}</div>`;
+    $('#back').onclick = guru1;
+    try {
+      const list = await rpc('lab_guru_list', { p_thn: thn });
+      const draw = () => {
+        const q = $('#gq').value.trim().toLowerCase();
+        const rows = list.filter((g) => !q || g.full_name.toLowerCase().includes(q));
+        $('#glist').innerHTML = rows.length ? rows.map((g) => `<button class="gname" data-id="${g.id}"><div class="avatar">${esc(initials(g.full_name))}</div><div><b>${esc(g.full_name)}</b><br><small class="muted">${esc(g.bagian || '')}</small></div></button>`).join('') : `<div class="empty">Nama tidak ditemukan.</div>`;
+        $$('.gname').forEach((x) => { x.onclick = () => guru3(list.find((g) => g.id === x.dataset.id), thn); });
+      };
+      $('#gq').oninput = draw; draw(); $('#gq').focus();
+    } catch (er) { $('#glist').innerHTML = errBox(errMsg(er)); }
+  };
+  const guru3 = (g, thn) => {
+    box.innerHTML = `<h2>Konfirmasi</h2><p class="muted">Pastikan nama di bawah ini benar.</p>
+      <div class="card soft mt16"><div class="row"><div class="avatar lg">${esc(initials(g.full_name))}</div><div><h3 class="mb0">${esc(g.full_name)}</h3><div class="muted">${T('Guru tahun')} ${esc(thn)}</div><div class="muted">${esc(g.bagian || '')}</div></div></div></div>
+      <label class="check mt16"><input type="checkbox" id="iam"><span>Saya guru, bukan santri.</span></label>
+      <div class="row mt16"><button class="btn ghost" id="no">← Kembali</button><button class="btn lg" id="yes" style="flex:1" disabled>Masuk</button></div>`;
+    $('#iam').onchange = (e) => { $('#yes').disabled = !e.target.checked; };
+    $('#no').onclick = () => guru2(thn);
+    $('#yes').onclick = async (e) => {
+      e.target.disabled = true;
+      try { saveSession(await rpc('lab_guru_login', { p_id: g.id, p_confirm: $('#iam').checked })); }
+      catch (er) { toast(errMsg(er), 'bad'); e.target.disabled = false; }
+    };
+  };
+
+  /* umum */
+  const umum = (err = '') => {
+    const reg = S.info?.allow_register !== false;
+    box.innerHTML = `<h2>Masuk sebagai peserta umum</h2><p class="muted">Untuk peserta dari luar pondok.</p>
+      <form id="fu" class="col mt16"><label class="f">Nama pengguna<input class="inp" id="un" autocomplete="username" required></label>
+      <label class="f">Kata sandi<input class="inp" id="pw" type="password" autocomplete="current-password" required></label>
+      ${errBox(err)}<button class="btn lg w100">Masuk</button></form>
+      ${reg ? `<p class="mt16" style="font-size:14px">Belum punya akun? <a href="#/login/daftar">Daftar sekarang →</a></p>` : `<p class="muted mt16" style="font-size:13px">Pendaftaran akun baru sedang ditutup.</p>`}`;
+    $('#un').focus();
+    $('#fu').onsubmit = async (e) => {
+      e.preventDefault(); const btn = $('button', e.target); btn.disabled = true;
+      try { saveSession(await rpc('lab_login_umum', { p_username: $('#un').value.trim(), p_password: $('#pw').value })); }
+      catch (er) { umum(errMsg(er)); }
+    };
+  };
+  const daftar = (err = '', keep = {}) => {
+    if (S.info?.allow_register === false) return umum();
+    box.innerHTML = `<h2>Daftar akun baru</h2><p class="muted">Gratis. Nilai dan riwayatmu tersimpan di akun ini.</p>
+      <form id="fr" class="col mt16">
+        <label class="f">Nama lengkap<input class="inp" id="rn" value="${esc(keep.full_name || '')}" required></label>
+        <label class="f">Asal / instansi<input class="inp" id="ro" value="${esc(keep.origin || '')}" placeholder="Kota, sekolah, atau lembaga"></label>
+        <label class="f">Nama pengguna<input class="inp" id="ru" value="${esc(keep.username || '')}" autocomplete="username" placeholder="huruf kecil, angka, titik, garis bawah" required></label>
+        <label class="f">Kata sandi<input class="inp" id="rp" type="password" autocomplete="new-password" required></label>
+        <label class="f">Ulangi kata sandi<input class="inp" id="rp2" type="password" autocomplete="new-password" required></label>
+        <label class="f">Tingkat awal<select class="inp" id="rl"><option value="1">${T('Pemula')} · Basith · Easy</option><option value="2">${T('Menengah')} · Mutawassith · Medium</option><option value="3">${T('Mahir')} · Murakkab · Hard</option></select></label>
+        ${errBox(err)}<button class="btn lg w100">Daftar & masuk</button></form>
+      <p class="mt16" style="font-size:14px">Sudah punya akun? <a href="#/login/umum">Masuk →</a></p>`;
+    if (keep.level) $('#rl').value = keep.level;
+    $('#rn').focus();
+    $('#fr').onsubmit = async (e) => {
+      e.preventDefault();
+      const d = { full_name: $('#rn').value.trim(), origin: $('#ro').value.trim(), username: $('#ru').value.trim().toLowerCase(), password: $('#rp').value, level: $('#rl').value };
+      if (d.password !== $('#rp2').value) return daftar(T('Kata sandi tidak sama.'), d);
+      const btn = $('button', e.target); btn.disabled = true;
+      try { saveSession(await rpc('lab_register', { p_data: d }), 'Akun berhasil dibuat. Selamat datang!'); }
+      catch (er) { daftar(errMsg(er), d); }
+    };
+  };
+  const show = (t) => { setTab(t); ({ santri: santri1, guru: guru1, umum, daftar })[t](); };
+  show(tab);
 });
 
 /* ---------- BERANDA ---------- */
@@ -320,12 +423,12 @@ route(/^\/$/, async () => {
   $('.page').innerHTML = `
     <section class="hero">${WAVE}
       <div class="row between" style="position:relative">
-        <div><small>Ahlan wa sahlan,</small><h1 class="mb0">${esc(me.full_name)}</h1><div class="muted">${esc(kelasLabel(me.kelas))} · Asal ${esc(me.origin || '–')} · Stambuk ${esc(me.stambuk)}</div></div>
+        <div><small>Ahlan wa sahlan,</small><h1 class="mb0">${esc(me.full_name)}</h1><div class="muted">${esc(whoLabel(me))} · ${T('Asal')} ${esc(me.origin || '–')} · ${esc(idLabel(me))}</div></div>
         <div class="row" style="gap:28px">
           <div class="stat"><b>${num(me.xp)}</b><span>Total XP</span></div>
           <div class="stat"><b>${num(me.stars)}</b><span>Bintang</span></div>
           <div class="stat"><b>${num(me.streak)}🔥</b><span>Pekan beruntun</span></div>
-          <div class="stat"><b>#${num(me.rank_kelas)}</b><span>Peringkat kelas</span></div>
+          <div class="stat"><b>#${num(me.rank_kelas)}</b><span>${me.kind === 'santri' ? T('Peringkat kelas') : me.kind === 'guru' ? T('Peringkat guru') : T('Peringkat umum')}</span></div>
         </div>
       </div>
     </section>
@@ -349,10 +452,10 @@ route(/^\/learn\/(ar|en)$/, async (lang) => {
   shell('learn', spinner());
   const [, map] = await Promise.all([loadMe(), rpc('lab_course_map', { p_token: S.token, p_lang: lang })]);
   shell('learn', '');
-  const kelasLv = S.me.kelas <= 2 ? 1 : S.me.kelas <= 4 ? 2 : 3;
+  const kelasLv = S.me.kind !== 'santri' ? Math.min(S.me.unlocked.ar, S.me.unlocked.en) : S.me.kelas <= 2 ? 1 : S.me.kelas <= 4 ? 2 : 3;
   const levelHTML = (L) => {
     const lv = L.level; const isAr = lang === 'ar';
-    const head = `<div class="level-h"><div class="num">${lv}</div><div style="flex:1"><h3 class="mb0">${esc(lvName(lang, lv))} <span class="ar-inline" style="color:var(--b600);font-weight:600">· ${LV[lang][lv].ar}</span></h3><small>${lv === 1 ? 'Kelas 1–2 KMI (setara 1–2 SMP)' : lv === 2 ? 'Kelas 3–4 KMI (setara 3 SMP–1 SMA)' : 'Kelas 5–6 KMI (setara 2–3 SMA)'}</small></div>${L.unlocked ? (L.exam.passed ? '<span class="chip ok">Lulus ✓</span>' : '<span class="chip">Terbuka</span>') : '<span class="chip gray">🔒 Terkunci</span>'}</div>`;
+    const head = `<div class="level-h"><div class="num">${lv}</div><div style="flex:1"><h3 class="mb0">${esc(lvName(lang, lv))} <span class="ar-inline" style="color:var(--b600);font-weight:600">· ${LV[lang][lv].ar}</span></h3><small>${lv === 1 ? 'Kelas 1–2' : lv === 2 ? 'Kelas 3–4' : 'Kelas 5–6'}</small></div>${L.unlocked ? (L.exam.passed ? '<span class="chip ok">Lulus ✓</span>' : '<span class="chip">Terbuka</span>') : '<span class="chip gray">🔒 Terkunci</span>'}</div>`;
     if (!L.unlocked) {
       const prev = map.levels[lv - 2];
       return `<div class="level locked">${head}<div class="lockbox"><div class="ic">🔒</div><div><b>Buka level ini dengan lulus Ujian Kenaikan ${esc(lvName(lang, lv - 1))}.</b><br><small>Selesaikan minimal ${prev.exam.min_units} unit di level ${esc(lvName(lang, lv - 1))} (sekarang ${prev.exam.done_units}), lalu raih nilai ≥ ${S.info?.pass_score ?? 75} di ujiannya.</small></div></div></div>`;
@@ -371,7 +474,7 @@ route(/^\/learn\/(ar|en)$/, async (lang) => {
     nodes.push(`<a class="node exam ${examReady ? '' : 'disabled'}" href="${examReady ? `#/exam/${lang}/${lv}` : 'javascript:void(0)'}" style="text-decoration:none"><div class="row between"><span class="n">🏁</span>${ex.best != null ? `<b>${num(ex.best)}</b>` : ''}</div><div class="t">${lv < 3 ? 'Ujian kenaikan level' : 'Ujian akhir level'}</div><div class="meta"><span>${examReady ? (ex.passed ? 'Lulus ✓' : 'Siap dikerjakan') : `${ex.done_units}/${ex.min_units} unit`}</span><span>${examReady ? '⏱' : '🔒'}</span></div></a>`);
     return `<div class="level">${head}<div class="level-b"><div class="row between mb16"><small>${L.units.filter((u) => u.tries).length} dari ${L.units.length} unit dikerjakan · ujian terbuka setelah ${ex.min_units} unit</small><div class="bar" style="width:200px"><i style="width:${L.units.length ? Math.round(L.units.filter((u) => u.tries).length * 100 / L.units.length) : 0}%"></i></div></div>${L.units.length ? `<div class="path">${nodes.join('')}</div>` : '<div class="empty">Materi level ini sedang disiapkan.</div>'}</div></div>`;
   };
-  $('.page').innerHTML = `<div class="row between mb16"><div><h1 class="mb0">Peta belajar</h1><p class="muted mb0">Level awalmu sesuai kelas: <b>${esc(lvName(lang, kelasLv))}</b>. Level di bawahnya selalu bisa dibuka untuk mengulang.</p></div>
+  $('.page').innerHTML = `<div class="row between mb16"><div><h1 class="mb0">Peta belajar</h1><p class="muted mb0">${S.me.kind === 'guru' ? T('Semua level terbuka untuk guru.') : `${S.me.kind === 'umum' ? T('Level awalmu sesuai pilihan saat mendaftar:') : T('Level awalmu sesuai kelas:')} <b>${esc(lvName(lang, kelasLv))}</b>. ${T('Level di bawahnya selalu bisa dibuka untuk mengulang.')}`}</p></div>
       <div class="lang-tabs"><button data-l="ar" class="${lang === 'ar' ? 'on' : ''}">Bahasa Arab</button><button data-l="en" class="${lang === 'en' ? 'on' : ''}">Bahasa Inggris</button></div></div>
     <div class="col" style="gap:20px">${map.levels.map(levelHTML).join('')}</div>`;
   $$('.lang-tabs button').forEach((b) => { b.onclick = () => go(`/learn/${b.dataset.l}`); });
@@ -480,13 +583,20 @@ function renderQ() {
   if (P.gi !== q.gi) { P.gi = q.gi; renderPlayer(q.gi); }
   const keys = ar ? ['أ', 'ب', 'ج', 'د', 'هـ'] : ['A', 'B', 'C', 'D', 'E'];
   const n = P.flat.length; const answered = Object.keys(P.ans).length;
+  // arti soal (bahasa Indonesia): terbatas per materi, hanya saat latihan unit
+  const tr = P.data.kind === 'unit' ? P.data.tr : null;
+  const rev = tr && tr.revealed ? tr.revealed[q.id] : null;
+  const trLeft = tr ? Math.max(0, tr.quota - tr.used) : 0;
+  const trHTML = !tr || !tr.quota ? '' : rev ? `<div class="trbox" dir="ltr"><b>${T('Arti soal')}:</b> ${esc(rev.p)}</div>`
+    : q.has_tr ? `<button class="btn ghost sm trbtn" id="trBtn" ${trLeft ? '' : 'disabled'}>🔍 ${trLeft ? `${T('Lihat arti soal')} · ${T('sisa')} ${trLeft}/${tr.quota}` : T('Kesempatan melihat arti sudah habis')}</button>` : '';
   $('#pq').innerHTML = `<div class="qcard">
     ${!P.unlocked[q.gi] ? (() => { const gu = P.data.groups[q.gi].unit; const k = mediaKind(videoSrc(gu)); const end = P.embedEnd[q.gi];
       return `<div class="gate"><div><div class="ic">🎧</div><h3>Simak ${k === 'audio' ? 'audionya' : 'videonya'} dulu</h3><p class="muted">${k === 'embed' ? 'Pakai headset dan putar video di sebelah kiri sampai selesai. Soal terbuka otomatis setelah waktu simak habis.' : `Pakai headset. Soal terbuka setelah ${k === 'audio' ? 'audio' : 'video'} diputar sampai hampir selesai.`}</p>${k === 'embed' ? `<p><b id="gateLeft">${end ? `Soal terbuka dalam ${fmtDur(Math.max(0, Math.round((end - Date.now()) / 1000)))}` : 'Hitung mundur mulai saat video diputar'}</b></p>` : ''}<button class="btn ghost sm" id="skipGate">${k === 'audio' ? 'Audio' : 'Video'} tidak bisa diputar?</button></div></div>`; })() : ''}
     <div class="qtop"><b>Soal ${P.idx + 1} <span class="muted">dari ${n}</span></b><span class="chip gray">${SKILL[q.skill] || 'Soal'}</span></div>
     <div class="bar" style="height:6px"><i style="width:${Math.round(answered * 100 / n)}%"></i></div>
     <div class="qprompt ${ar ? 'ar' : ''}">${esc(q.prompt)}</div>
-    <div class="opts">${q.options.map((o, i) => `<button class="opt ${ar ? 'ar' : ''} ${P.ans[q.id] === i ? 'sel' : ''}" data-i="${i}"><span class="k">${keys[i]}</span><span>${esc(o)}</span></button>`).join('')}</div>
+    ${trHTML}
+    <div class="opts">${q.options.map((o, i) => `<button class="opt ${ar ? 'ar' : ''} ${P.ans[q.id] === i ? 'sel' : ''}" data-i="${i}"><span class="k">${keys[i]}</span><span>${esc(o)}${rev && Array.isArray(rev.o) && rev.o[i] ? `<small class="tr-o" dir="ltr">${esc(rev.o[i])}</small>` : ''}</span></button>`).join('')}</div>
     <div class="row between mt16"><button class="btn ghost" id="prv" ${P.idx === 0 ? 'disabled' : ''}>← Sebelumnya</button>${P.idx < n - 1 ? '<button class="btn" id="nxt">Berikutnya →</button>' : '<button class="btn ok" id="fin">Kumpulkan jawaban</button>'}</div>
     <div class="palette">${P.flat.map((x, i) => `<button class="${P.ans[x.id] != null ? 'ans' : ''} ${i === P.idx ? 'cur' : ''}" data-j="${i}">${i + 1}</button>`).join('')}</div>
     <small class="muted" style="display:block;margin-top:10px">Tip: tekan 1–4 untuk memilih jawaban, panah ← → untuk berpindah soal.</small></div>`;
@@ -495,6 +605,12 @@ function renderQ() {
   const prv = $('#prv'); if (prv) prv.onclick = () => { P.idx--; renderQ(); };
   const nxt = $('#nxt'); if (nxt) nxt.onclick = () => { P.idx++; renderQ(); };
   const fin = $('#fin'); if (fin) fin.onclick = () => submitPractice(false);
+  const tb = $('#trBtn'); if (tb) tb.onclick = async () => {
+    if (!(await confirmBox(`${T('Pakai 1 kesempatan untuk melihat arti soal ini?')} ${T('Sisa')} ${trLeft}/${tr.quota} ${T('untuk materi ini.')}`, T('Lihat arti')))) return;
+    tb.disabled = true;
+    try { const r = await rpc('lab_translate', { p_token: S.token, p_question: q.id }); P.data.tr = { quota: r.quota, used: r.used, revealed: r.revealed }; renderQ(); }
+    catch (e) { tb.disabled = false; handleErr(e); }
+  };
   const sk = $('#skipGate'); if (sk) sk.onclick = async () => { if (await confirmBox('Buka soal tanpa menyimak materinya? Sampaikan ke pengawas lab jika video/audio bermasalah.')) { P.unlocked[q.gi] = true; renderQ(); } };
 }
 async function submitPractice(auto) {
@@ -586,12 +702,12 @@ route(/^\/rank$/, async () => {
   await loadMe();
   let scope = 'kelas', period = 'week';
   shell('rank', `<div class="row between mb16"><div><h1 class="mb0">Papan peringkat</h1><p class="muted mb0">Berdasarkan XP dari latihan, kuis, dan ujian.</p></div>
-    <div class="row"><div class="lang-tabs"><button data-s="kelas" class="on">Kelas ${S.me.kelas}</button><button data-s="all">Semua kelas</button></div><div class="lang-tabs"><button data-p="week" class="on">7 hari terakhir</button><button data-p="all">Sepanjang waktu</button></div></div></div><div id="lb">${spinner()}</div>`);
+    <div class="row"><div class="lang-tabs"><button data-s="kelas" class="on">${S.me.kind === 'santri' ? `${T('Kelas')} ${S.me.kelas}` : S.me.kind === 'guru' ? T('Sesama guru') : T('Peserta umum')}</button>${S.me.kind === 'santri' ? `<button data-s="all">${T('Semua kelas')}</button>` : ''}</div><div class="lang-tabs"><button data-p="week" class="on">7 hari terakhir</button><button data-p="all">Sepanjang waktu</button></div></div></div><div id="lb">${spinner()}</div>`);
   const draw = async () => {
     $('#lb').innerHTML = spinner();
     try {
       const d = await rpc('lab_leaderboard', { p_token: S.token, p_scope: scope, p_period: period });
-      $('#lb').innerHTML = `${d.me ? `<div class="card soft mb16"><b>Posisimu: #${d.me.rank}</b> · ${num(d.me.points)} XP</div>` : ''}<div class="card pad0">${d.rows.length ? d.rows.map((r) => `<div class="lb-row ${r.me ? 'me' : ''}"><div class="lb-rank ${r.rank <= 3 ? 'r' + r.rank : ''}">${r.rank}</div><div class="avatar">${esc(initials(r.name))}</div><div><b>${esc(r.name)}</b>${r.me ? ' <span class="chip">Kamu</span>' : ''}<br><small>Kelas ${r.kelas}${r.origin ? ' · ' + esc(r.origin) : ''}</small></div><div class="lb-pts">${num(r.points)} XP</div></div>`).join('') : '<div class="empty">Belum ada data.</div>'}</div>`;
+      $('#lb').innerHTML = `${d.me ? `<div class="card soft mb16"><b>Posisimu: #${d.me.rank}</b> · ${num(d.me.points)} XP</div>` : ''}<div class="card pad0">${d.rows.length ? d.rows.map((r) => `<div class="lb-row ${r.me ? 'me' : ''}"><div class="lb-rank ${r.rank <= 3 ? 'r' + r.rank : ''}">${r.rank}</div><div class="avatar">${esc(initials(r.name))}</div><div><b>${esc(r.name)}</b>${r.me ? ' <span class="chip">Kamu</span>' : ''}<br><small>${d.kind === 'santri' ? `${T('Kelas')} ${esc(r.grp || r.kelas || '')}` : d.kind === 'guru' ? `${T('Guru tahun')} ${esc(r.grp || '')}` : ''}${r.origin ? ' · ' + esc(r.origin) : ''}</small></div><div class="lb-pts">${num(r.points)} XP</div></div>`).join('') : '<div class="empty">Belum ada data.</div>'}</div>`;
     } catch (e) { handleErr(e); }
   };
   $$('[data-s]').forEach((b) => { b.onclick = () => { scope = b.dataset.s; $$('[data-s]').forEach((x) => x.classList.toggle('on', x === b)); draw(); }; });
@@ -607,8 +723,8 @@ route(/^\/profile$/, async () => {
   const earned = new Map((me.badges || []).map((b) => [b.code, b.earned_at]));
   const lvRow = (lang) => [1, 2, 3].map((l) => `<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line2)"><span>${lvChip(lang, l)} <span class="ar-inline" style="color:var(--muted)">${LV[lang][l].ar}</span></span><span>${l <= me.unlocked[lang] ? '<span class="chip ok">Terbuka</span>' : '<span class="chip gray">🔒 Terkunci</span>'}</span></div>`).join('');
   shell('profile', `<div class="grid g3">
-    <div class="card" style="grid-column:span 1"><div class="col" style="align-items:center;text-align:center"><div class="avatar lg">${esc(initials(me.full_name))}</div><h2 class="mb0">${esc(me.full_name)}</h2><div class="muted">${esc(kelasLabel(me.kelas))}</div>
-      <div class="w100 mt8" style="text-align:left"><div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line2)"><small>Nomor stambuk</small><b>${esc(me.stambuk)}</b></div><div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line2)"><small>Asal</small><b>${esc(me.origin || '–')}</b></div><div class="row between" style="padding:8px 0"><small>Gelombang</small><b>${(me.waves || []).map((w) => esc(w.name)).join(', ') || '–'}</b></div></div>
+    <div class="card" style="grid-column:span 1"><div class="col" style="align-items:center;text-align:center"><div class="avatar lg">${esc(initials(me.full_name))}</div><h2 class="mb0">${esc(me.full_name)}</h2><div class="muted">${esc(whoLabel(me))}</div>
+      <div class="w100 mt8" style="text-align:left"><div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line2)"><small>${me.kind === 'umum' ? T('Nama pengguna') : me.kind === 'guru' ? T('Bagian') : T('Nomor stambuk')}</small><b style="text-align:right">${esc(idLabel(me))}</b></div><div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line2)"><small>Asal</small><b>${esc(me.origin || '–')}</b></div><div class="row between" style="padding:8px 0"><small>Gelombang</small><b>${(me.waves || []).map((w) => esc(w.name)).join(', ') || '–'}</b></div></div>
       <button class="btn ghost w100" id="out2">Keluar dari akun</button></div></div>
     <div class="card"><h3>Level Bahasa Arab</h3>${lvRow('ar')}<h3 class="mt16">Level Bahasa Inggris</h3>${lvRow('en')}</div>
     <div class="card"><h3>Statistik</h3><div class="grid g2"><div class="stat"><b>${num(me.xp)}</b><span>Total XP</span></div><div class="stat"><b>${num(me.stars)}</b><span>Bintang</span></div><div class="stat"><b>${num(me.stats.units_done)}</b><span>Unit selesai</span></div><div class="stat"><b>${num(me.stats.avg, 1)}</b><span>Rata-rata nilai</span></div><div class="stat"><b>${num(me.stats.attempts)}</b><span>Total pengerjaan</span></div><div class="stat"><b>#${num(me.rank_kelas)}</b><span>dari ${num(me.kelas_size)} di kelas</span></div></div></div>

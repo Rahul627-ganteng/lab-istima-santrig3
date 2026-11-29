@@ -311,3 +311,28 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .audiobox .aud-ic{font-size:44px;line-height:1}
 .audiobox .aud-t{font-weight:700;margin:6px 0 14px;color:#BFD4FB}
 .audiobox audio{width:100%;display:block}
+/* login guru / umum */
+.yr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:10px}
+.yr{border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;color:var(--ink)}
+.yr b{font-size:20px;color:var(--b700)}.yr small{color:var(--muted);font-size:12px}
+.yr:hover{border-color:var(--b500);background:var(--b50)}
+.glist{max-height:360px;overflow:auto;display:flex;flex-direction:column;gap:6px;padding-right:2px}
+.gname{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;cursor:pointer;font:inherit;color:var(--ink)}
+.gname:hover{border-color:var(--b500);background:var(--b50)}
+.check{display:flex;gap:10px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--b50);cursor:pointer;font-weight:600}
+.check input{width:20px;height:20px;accent-color:var(--b600)}
+/* arti soal */
+.trbtn{margin:-4px 0 12px}
+.trbox{margin:-4px 0 12px;padding:10px 12px;border-radius:12px;background:#FFF8E6;border:1px solid #F5DFA8;font-size:14px;text-align:left}
+.tr-o{display:block;font-size:12.5px;color:var(--muted);font-family:var(--font, inherit);margin-top:3px;text-align:left}
+.opt.ar .tr-o{direction:ltr}
+/* pilihan bahasa tampilan */
+.langpick{display:inline-flex;gap:4px;background:var(--b50);border:1px solid var(--line);border-radius:999px;padding:3px}
+.langpick button{border:0;background:transparent;border-radius:999px;padding:5px 10px;font:inherit;font-size:13px;font-weight:700;color:var(--b800);cursor:pointer}
+.langpick button.on{background:var(--b600);color:#fff}
+/* tampilan RTL (bahasa Arab) */
+html[dir=rtl] body{font-family:'Plus Jakarta Sans','Noto Naskh Arabic',system-ui,sans-serif}
+html[dir=rtl] .brand-txt b,html[dir=rtl] .uname b{unicode-bidi:isolate;direction:ltr}
+html[dir=rtl] .qprompt:not(.ar),html[dir=rtl] .opt:not(.ar),html[dir=rtl] .review-item .qprompt:not(.ar),html[dir=rtl] .inp,html[dir=rtl] .chip{direction:ltr}
+html[dir=rtl] .qprompt:not(.ar),html[dir=rtl] .opt:not(.ar){text-align:left}
+html[dir=rtl] .gname,html[dir=rtl] .trbox{text-align:right}
