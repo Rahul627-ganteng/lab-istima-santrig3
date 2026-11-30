@@ -8,7 +8,7 @@
   if (!LANGS[cur]) cur = 'id';
   const D = window.I18N_DICT || { ar: {}, en: {} };
   const P = window.I18N_PATTERNS || { ar: [], en: [] };
-  const SKIP = '.qprompt,.opt,.ar,.ar-inline,.t,.trbox,.tr-o,[data-noi18n],[contenteditable],script,style,textarea,code,pre';
+  const SKIP = '.qprompt,.opt,.ar,.ar-inline,.t,.trbox,.tr-o,.kbd,.diff,.model,.yours,.transcript,.vocab,.qobj,.qhint p,[data-noi18n],[contenteditable],script,style,textarea,code,pre';
   const isAdmin = () => location.hash.startsWith('#/admin');
   const active = () => cur !== 'id' && !isAdmin();
 

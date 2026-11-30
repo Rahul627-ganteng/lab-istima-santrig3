@@ -26,9 +26,9 @@ const initials = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((w)
 const firstName = (n) => String(n || '').trim().split(/\s+/)[0];
 const shortUrl = (u) => { try { const x = new URL(u); return x.hostname.replace(/^www\./, '') + (x.pathname.length > 1 ? '/…' : ''); } catch { return u; } };
 const kelasLabel = (k, rb) => k ? `${T('Kelas')} ${rb || k}` : '';
-const whoLabel = (m) => !m ? '' : m.kind === 'guru' ? `${T('Guru tahun')} ${m.thn || '–'}` : m.kind === 'umum' ? T('Peserta umum') : kelasLabel(m.kelas, m.rombel);
-const shortWho = (m) => !m ? '' : m.kind === 'guru' ? `${T('Guru')} ${m.thn || ''}` : m.kind === 'umum' ? T('Umum') : `${T('Kls')} ${m.rombel || m.kelas}`;
-const idLabel = (m) => !m ? '' : m.kind === 'umum' ? '@' + (m.username || '') : m.kind === 'guru' ? (m.bagian || '') : [m.stambuk, m.stambuk2].filter(Boolean).join(' · ');
+const whoLabel = (m) => !m ? '' : m.kind === 'admin' ? 'Admin (pratinjau)' : m.kind === 'guru' ? `${T('Guru tahun')} ${m.thn || '–'}` : m.kind === 'umum' ? T('Peserta umum') : kelasLabel(m.kelas, m.rombel);
+const shortWho = (m) => !m ? '' : m.kind === 'admin' ? 'Admin' : m.kind === 'guru' ? `${T('Guru')} ${m.thn || ''}` : m.kind === 'umum' ? T('Umum') : `${T('Kls')} ${m.rombel || m.kelas}`;
+const idLabel = (m) => !m ? '' : m.kind === 'admin' ? '' : m.kind === 'umum' ? '@' + (m.username || '') : m.kind === 'guru' ? (m.bagian || '') : [m.stambuk, m.stambuk2].filter(Boolean).join(' · ');
 const ytEmbed = (s) => { const m = String(s).match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/); return m ? `https://www.youtube-nocookie.com/embed/${m[1]}?rel=0&modestbranding=1` : null; };
 const videoSrc = (u) => u?.video_path ? `${CFG.SB_URL}/storage/v1/object/public/${CFG.BUCKET}/${u.video_path.split('/').map(encodeURIComponent).join('/')}` : (u?.video_url ? (ytEmbed(u.video_url) || u.video_url) : null);
 // jenis media: 'embed' (pemutar resmi sumber, mis. Brightcove/YouTube), 'audio' (mp3/m4a/rekaman), 'video' (mp4/webm)
@@ -40,27 +40,51 @@ const mediaTag = (src, id = '', extra = '') => {
   return `<video${ida} src="${esc(src)}" controls preload="metadata" playsinline controlslist="nodownload" ${extra}></video>`;
 };
 
-const LV = {
-  ar: { 1: { name: 'Basith', ar: 'بسيط', en: 'Easy' }, 2: { name: 'Mutawassith', ar: 'متوسط', en: 'Medium' }, 3: { name: 'Murakkab', ar: 'مركب', en: 'Hard' } },
-  en: { 1: { name: 'Easy', ar: 'بسيط', en: 'Basith' }, 2: { name: 'Medium', ar: 'متوسط', en: 'Mutawassith' }, 3: { name: 'Hard', ar: 'مركب', en: 'Murakkab' } }
+// enam level: Mubtadi' 1–2, Mutawassith 1–2, Mutaqaddim 1–2 (sama untuk Arab & Inggris)
+const LV6 = {
+  1: { name: "Mubtadi' 1", ar: 'مُبْتَدِئ ١', en: 'Beginner 1', tier: 1 }, 2: { name: "Mubtadi' 2", ar: 'مُبْتَدِئ ٢', en: 'Beginner 2', tier: 1 },
+  3: { name: 'Mutawassith 1', ar: 'مُتَوَسِّط ١', en: 'Intermediate 1', tier: 2 }, 4: { name: 'Mutawassith 2', ar: 'مُتَوَسِّط ٢', en: 'Intermediate 2', tier: 2 },
+  5: { name: 'Mutaqaddim 1', ar: 'مُتَقَدِّم ١', en: 'Advanced 1', tier: 3 }, 6: { name: 'Mutaqaddim 2', ar: 'مُتَقَدِّم ٢', en: 'Advanced 2', tier: 3 }
 };
+const LV = { ar: LV6, en: LV6 };
+const TIERS = { 1: { name: "Mubtadi'", ar: 'المبتدئ', d: 'Dasar: salam, kelas, keluarga, kegiatan harian' }, 2: { name: 'Mutawassith', ar: 'المتوسط', d: 'Menengah: percakapan sehari-hari dan berita ringan' }, 3: { name: 'Mutaqaddim', ar: 'المتقدم', d: 'Lanjut: laporan berita dan budaya' } };
+const LEVELS = [1, 2, 3, 4, 5, 6];
 const LANG = { ar: { name: 'Bahasa Arab', skill: "Istima'", flag: 'ع' }, en: { name: 'Bahasa Inggris', skill: 'Listening', flag: 'En' } };
-const lvName = (lang, l) => LV[lang]?.[l]?.name || `Level ${l}`;
+const TRACK = { istima: "Istima'", imla: "Imla' Roqmi" };
+const lvName = (lang, l) => LV6[l]?.name || `Level ${l}`;
 const lvChip = (lang, l) => `<span class="chip lvl-${l}">${esc(lvName(lang, l))}</span>`;
-const KIND = { unit: 'Latihan unit', quiz: 'Kuis gabungan', exam: 'Ujian kenaikan' };
-const SKILL = { gist: 'Gagasan utama', detail: 'Detail', vocab: 'Kosakata', inference: 'Makna tersirat', number: 'Angka & waktu' };
+const KIND = { unit: 'Latihan stage', quiz: 'Kuis', exam: 'Ujian level' };
+const SKILL = { gist: 'Gagasan utama', detail: 'Detail', vocab: 'Kosakata', inference: 'Makna tersirat', number: 'Angka & waktu', tarkib: 'Tarkib', muhakah: 'Kalimat serupa', tabir: "Ta'bir (esai)", imla: "Imla'" };
+const SKILL_AR = { gist: 'الْفِكْرَةُ الرَّئِيسَةُ', detail: 'التَّفَاصِيلُ', vocab: 'الْمُفْرَدَاتُ', inference: 'الِاسْتِنْتَاجُ', number: 'الْأَعْدَادُ وَالْأَوْقَاتُ', tarkib: 'التَّرْكِيبُ', muhakah: 'الْمُحَاكَاةُ', tabir: 'التَّعْبِيرُ', imla: 'الْإِمْلَاءُ' };
+const SKILL_EN = { tarkib: 'Sentence building', muhakah: 'Similar sentence', tabir: 'Short writing' };
+const skillName = (s, lang) => (lang === 'en' && SKILL_EN[s]) || SKILL[s] || 'Soal';
+const CATEGORY = (s) => ['gist', 'detail', 'inference', 'number'].includes(s) ? 'Pemahaman simakan' : s === 'vocab' ? 'Kosakata' : s === 'tarkib' ? 'Struktur kalimat' : s === 'muhakah' ? 'Produksi kalimat' : s === 'tabir' ? 'Menulis bebas' : s === 'imla' ? 'Menyimak → menulis' : 'Soal';
+const QTYPE = { mcq: 'Pilihan ganda', short: 'Isian singkat', tarkib: 'Susun tarkib', jumlah: 'Buat kalimat serupa', essay: 'Jawaban esai', imla: "Imla'" };
+const QTYPE_EN = { tarkib: 'Build the sentence', jumlah: 'Write a similar sentence', essay: 'Short answer (essay)' };
+const qtypeName = (t, lang) => (lang === 'en' && QTYPE_EN[t]) || QTYPE[t] || t;
+const QTYPE_HOW = {
+  mcq: 'Pilih satu jawaban dengan klik atau tekan angka 1–4.',
+  short: 'Ketik jawaban singkat (1–4 kata) persis seperti yang kamu dengar.',
+  tarkib: 'Susun kata yang diminta menjadi tarkib/kalimat yang benar. Perhatikan urutan, ال, dan bentuk katanya.',
+  jumlah: 'Tulis kalimat BARU dengan pola yang sama seperti contoh. Ganti kata-katanya, jangan menyalin contoh.',
+  essay: 'Jawab dengan 1–3 kalimat lengkap. Pakai kata-kata kunci dari simakan.',
+  imla: 'Dengarkan, lalu tulis persis yang kamu dengar.'
+};
 const BADGES = [
   { code: 'first_step', ic: '🎧', name: 'Langkah Pertama', desc: 'Menyelesaikan latihan pertama' },
-  { code: 'perfect', ic: '💯', name: 'Sempurna', desc: 'Meraih nilai 100' },
-  { code: 'stars_5', ic: '⭐', name: 'Bintang Lima', desc: '5 unit dengan 3 bintang' },
-  { code: 'units_10', ic: '📚', name: 'Rajin Menyimak', desc: 'Menyelesaikan 10 unit' },
-  { code: 'units_30', ic: '🏅', name: 'Pendengar Tekun', desc: 'Menyelesaikan 30 unit' },
+  { code: 'perfect', ic: '💯', name: 'Sempurna', desc: "Nilai 100 di latihan istima'" },
+  { code: 'stars_5', ic: '⭐', name: 'Bintang Lima', desc: '5 stage dengan 3 bintang' },
+  { code: 'units_10', ic: '📚', name: 'Rajin Menyimak', desc: 'Menyelesaikan 10 stage' },
+  { code: 'units_30', ic: '🏅', name: 'Pendengar Tekun', desc: 'Menyelesaikan 30 stage' },
+  { code: 'jump', ic: '⚡', name: 'Lompat Level', desc: 'Lulus jalur loncat (stage 1–2 level atas)' },
+  { code: 'level_up', ic: '🚀', name: 'Naik Tingkat', desc: 'Membuka level baru' },
+  { code: 'imla_first', ic: '🖋️', name: 'Katib Pemula', desc: "Menyelesaikan Imla' Roqmi pertama" },
+  { code: 'imla_perfect', ic: '✍️', name: "Imla' Sempurna", desc: "Nilai 100 di Imla' Roqmi" },
   { code: 'bilingual', ic: '🌐', name: 'Dwibahasa', desc: 'Berlatih Arab dan Inggris' },
   { code: 'streak_4', ic: '🔥', name: 'Istiqamah', desc: 'Berlatih 4 pekan berturut-turut' },
-  { code: 'quiz_ace', ic: '🎯', name: 'Jago Kuis', desc: 'Kuis gabungan ≥ 90' },
-  { code: 'level_up', ic: '🚀', name: 'Naik Tingkat', desc: 'Lulus ujian kenaikan level' },
-  { code: 'master_ar', ic: '👑', name: "Ahli Istima'", desc: 'Lulus ujian Murakkab Arab' },
-  { code: 'master_en', ic: '🏆', name: 'Listening Master', desc: 'Lulus ujian Hard Inggris' }
+  { code: 'quiz_ace', ic: '🎯', name: 'Jago Ujian', desc: 'Ujian level ≥ 90' },
+  { code: 'master_ar', ic: '👑', name: "Ahli Istima'", desc: 'Menuntaskan Mutaqaddim 2 Arab' },
+  { code: 'master_en', ic: '🏆', name: 'Listening Master', desc: 'Menuntaskan Mutaqaddim 2 Inggris' }
 ];
 const starsHTML = (n, big) => `<span class="${big ? 'bigstars' : 'stars'}">${[1, 2, 3].map((i) => `<span class="${i <= (n || 0) ? 'on' : ''}">★</span>`).join('')}</span>`;
 const LOGO = `<svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lgM" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F74F0"/><stop offset="1" stop-color="#0B2A5B"/></linearGradient></defs><rect width="40" height="40" rx="12" fill="url(#lgM)"/><g fill="#fff"><rect x="9" y="17" width="3" height="6" rx="1.5"/><rect x="14" y="12" width="3" height="16" rx="1.5"/><rect x="19" y="8" width="3" height="24" rx="1.5"/><rect x="24" y="13" width="3" height="14" rx="1.5"/><rect x="29" y="16" width="3" height="8" rx="1.5"/></g></svg>`;
@@ -95,8 +119,11 @@ const ERR = {
   SESSION_INVALID: 'Sesi kamu sudah berakhir. Silakan masuk lagi.',
   STAMBUK_NOT_FOUND: 'Nomor stambuk tidak terdaftar. Hubungi pengawas lab.',
   LEVEL_LOCKED: 'Level ini masih terkunci.',
+  STAGE_LOCKED: 'Stage ini masih terkunci. Lulus stage sebelumnya dulu (lihat aturan buka-kunci di peta belajar).',
+  BAD_PARAMS: 'Permintaan tidak valid.',
+  BAD_KIND: 'Jenis latihan tidak dikenal.',
   QUIZ_LOCKED: 'Kuis terbuka setelah keempat unit di bagian ini dikerjakan.',
-  EXAM_LOCKED: 'Ujian kenaikan terbuka setelah kamu menyelesaikan cukup unit di level ini.',
+  EXAM_LOCKED: 'Ujian level terbuka setelah semua stage di level ini lulus.',
   NO_QUESTIONS: 'Soal untuk bagian ini belum tersedia.',
   UNIT_NOT_FOUND: 'Unit tidak ditemukan.',
   ALREADY_SUBMITTED: 'Jawaban sudah dikumpulkan.',
@@ -190,7 +217,7 @@ const app = $('#app');
 const ROUTES = [];
 const route = (re, fn) => ROUTES.push([re, fn]);
 const go = (p) => { if (location.hash === '#' + p) render(); else location.hash = p; };
-function stopTimers() { if (S.timer) { clearInterval(S.timer); S.timer = null; } if (S.embedTimer) { clearInterval(S.embedTimer); S.embedTimer = null; } }
+function stopTimers() { if (typeof stopSpeak === 'function') stopSpeak(); if (S.timer) { clearInterval(S.timer); S.timer = null; } if (S.embedTimer) { clearInterval(S.embedTimer); S.embedTimer = null; } }
 window.addEventListener('hashchange', async () => {
   if (S.guardSkip) { S.guardSkip = false; return; }
   if (S.practice && S.practice.active && !S.practice.done) {
@@ -233,13 +260,13 @@ setInterval(() => {
 
 function shell(active, inner) {
   const me = S.me;
-  const nav = [['home', '#/', 'Beranda'], ['learn', `#/learn/${S.lang}`, 'Belajar'], ['history', '#/history', 'Riwayat'], ['rank', '#/rank', 'Peringkat'], ['profile', '#/profile', 'Profil']];
+  const nav = [['home', '#/', 'Beranda'], ['learn', `#/learn/${S.lang}`, "Istima'"], ['imla', '#/imla', "Imla' Roqmi"], ['history', '#/history', 'Riwayat'], ['rank', '#/rank', 'Peringkat'], ['guide', '#/panduan', 'Panduan'], ['profile', '#/profile', 'Profil']];
   app.innerHTML = `<header class="topbar"><div class="topbar-in">${brandHTML('#/')}
     <nav class="nav">${nav.map(([k, href, t]) => `<a href="${href}" class="${active === k ? 'on' : ''}">${t}</a>`).join('')}</nav>
     <span class="spacer"></span>
     ${langPicker()}
     ${me ? `<div class="userchip"><span class="xp">${num(me.xp)} XP</span><span class="uname"><b style="font-size:13px">${esc(firstName(me.full_name))}</b> <small>· ${esc(shortWho(me))}</small></span><div class="avatar">${esc(initials(me.full_name))}</div></div><button class="btn ghost sm" id="btnOut">Keluar</button>` : ''}
-  </div></header><main class="page">${inner}</main><div class="foot">${esc(S.info?.institution || '')} · Materi bersumber dari VOA Learning English dan Al Jazeera Learning Arabic (sumber tercantum di setiap unit).</div>`;
+  </div></header>${me && me.kind === 'admin' ? `<div class="previewbar">👁️ ${T('Mode pratinjau admin: semua level terbuka. Nilai di akun ini tidak masuk laporan.')}</div>` : ''}<main class="page">${inner}</main><div class="foot">${esc(S.info?.institution || '')} · ${T('Materi bersumber dari Al Jazeera Learning Arabic, VOA Learning English, dan tim Laboratorium Bahasa (sumber tercantum di setiap stage).')}</div>`;
   const b = $('#btnOut'); if (b) b.onclick = logoutStudent;
   bindLangPicker();
 }
@@ -259,9 +286,10 @@ route(/^\/login(?:\/(santri|guru|umum|daftar))?$/, async (tab) => {
       <div>
         <div class="ar-big">اِسْتَمِعْ، اِفْهَمْ، تَكَلَّمْ</div>
         <h1>Simak. Pahami. Kuasai.</h1>
-        <p style="color:rgba(255,255,255,.82);max-width:460px">Latihan menyimak bahasa Arab dan Inggris dengan video pilihan, kuis langsung dinilai, dan level yang naik sesuai kemampuanmu.</p>
+        <p style="color:rgba(255,255,255,.82);max-width:460px">Latihan menyimak bahasa Arab dan Inggris: video dan audio pilihan, soal pilihan, tarkib, kalimat serupa, esai, dan dikte digital.</p>
         <ul>
-          <li><i>🎧</i><span>Tiga tingkatan: Basith, Mutawassith, Murakkab · Easy, Medium, Hard</span></li>
+          <li><i>🎧</i><span>Enam tingkatan: Mubtadi' 1–2, Mutawassith 1–2, Mutaqaddim 1–2</span></li>
+          <li><i>✍️</i><span>Imla' Roqmi: dengar lalu ketik huruf Arab dengan keyboard</span></li>
           <li><i>⭐</i><span>Kumpulkan XP, bintang, dan lencana di setiap latihan</span></li>
           <li><i>📈</i><span>Riwayat dan nilai tersimpan di akunmu sendiri</span></li>
         </ul>
@@ -373,14 +401,12 @@ route(/^\/login(?:\/(santri|guru|umum|daftar))?$/, async (tab) => {
         <label class="f">Nama pengguna<input class="inp" id="ru" value="${esc(keep.username || '')}" autocomplete="username" placeholder="huruf kecil, angka, titik, garis bawah" required></label>
         <label class="f">Kata sandi<input class="inp" id="rp" type="password" autocomplete="new-password" required></label>
         <label class="f">Ulangi kata sandi<input class="inp" id="rp2" type="password" autocomplete="new-password" required></label>
-        <label class="f">Tingkat awal<select class="inp" id="rl"><option value="1">${T('Pemula')} · Basith · Easy</option><option value="2">${T('Menengah')} · Mutawassith · Medium</option><option value="3">${T('Mahir')} · Murakkab · Hard</option></select></label>
         ${errBox(err)}<button class="btn lg w100">Daftar & masuk</button></form>
       <p class="mt16" style="font-size:14px">Sudah punya akun? <a href="#/login/umum">Masuk →</a></p>`;
-    if (keep.level) $('#rl').value = keep.level;
     $('#rn').focus();
     $('#fr').onsubmit = async (e) => {
       e.preventDefault();
-      const d = { full_name: $('#rn').value.trim(), origin: $('#ro').value.trim(), username: $('#ru').value.trim().toLowerCase(), password: $('#rp').value, level: $('#rl').value };
+      const d = { full_name: $('#rn').value.trim(), origin: $('#ro').value.trim(), username: $('#ru').value.trim().toLowerCase(), password: $('#rp').value };
       if (d.password !== $('#rp2').value) return daftar(T('Kata sandi tidak sama.'), d);
       const btn = $('button', e.target); btn.disabled = true;
       try { saveSession(await rpc('lab_register', { p_data: d }), 'Akun berhasil dibuat. Selamat datang!'); }
@@ -391,32 +417,37 @@ route(/^\/login(?:\/(santri|guru|umum|daftar))?$/, async (tab) => {
   show(tab);
 });
 
+/* ---------- pratinjau admin: token sesi dari panel admin ---------- */
+route(/^\/preview\/([0-9a-f-]{36})$/, async (t) => {
+  S.token = t; sessionStorage.setItem('lab_tok', t); S.me = null; idleAt = Date.now();
+  history.replaceState(null, '', location.pathname + '#/'); render();
+});
+
 /* ---------- BERANDA ---------- */
+const mapHref = (track, lang) => track === 'imla' ? '#/imla' : `#/learn/${lang}`;
 function nextTarget(map) {
-  const lv = map.levels.find((l) => l.level === map.unlocked) || map.levels[0];
-  const u = lv.units.find((x) => !x.tries);
-  if (u) return { href: `#/unit/${u.id}`, text: `Unit ${u.seq}: ${u.title}`, level: lv.level };
-  const q = lv.quizzes.find((x) => x.ready && x.best == null);
-  if (q) return { href: `#/quiz/${map.lang}/${lv.level}/${q.block}`, text: `Kuis gabungan ${q.block}`, level: lv.level };
-  if (!lv.exam.passed && lv.exam.done_units >= lv.exam.min_units) return { href: `#/exam/${map.lang}/${lv.level}`, text: 'Ujian kenaikan level', level: lv.level };
-  const low = lv.units.filter((x) => x.stars < 3).sort((a, b) => (a.best ?? 0) - (b.best ?? 0))[0];
-  if (low) return { href: `#/unit/${low.id}`, text: `Perbaiki Unit ${low.seq}: ${low.title}`, level: lv.level };
-  return { href: `#/learn/${map.lang}`, text: 'Lihat peta belajar', level: lv.level };
+  const all = map.levels.flatMap((l) => l.units);
+  const u = all.find((x) => x.open && !x.passed);
+  if (u) return { href: `#/unit/${u.id}`, text: `${lvName(map.lang, u.level)} · Stage ${u.pos}: ${u.title}`, level: u.level };
+  const low = all.filter((x) => x.open && x.stars < 3).sort((a, b) => (a.best ?? 0) - (b.best ?? 0))[0];
+  if (low) return { href: `#/unit/${low.id}`, text: `${T('Perbaiki')} ${lvName(map.lang, low.level)} · Stage ${low.pos}: ${low.title}`, level: low.level };
+  return { href: mapHref(map.track, map.lang), text: T('Lihat peta belajar'), level: 6 };
 }
+const topOpen = (map) => Math.max(1, ...map.levels.filter((l) => l.open).map((l) => l.level));
 route(/^\/$/, async () => {
   if (!needStudent()) return;
   shell('home', spinner());
-  const [me, mAr, mEn] = await Promise.all([loadMe(true), rpc('lab_course_map', { p_token: S.token, p_lang: 'ar' }), rpc('lab_course_map', { p_token: S.token, p_lang: 'en' })]);
+  const [me, mAr, mIm, mEn] = await Promise.all([loadMe(true), rpc('lab_course_map', { p_token: S.token, p_lang: 'ar', p_track: 'istima' }),
+    rpc('lab_course_map', { p_token: S.token, p_lang: 'ar', p_track: 'imla' }), rpc('lab_course_map', { p_token: S.token, p_lang: 'en', p_track: 'istima' })]);
   shell('home', '');
-  const langCard = (map) => {
-    const lang = map.lang; const lv = map.levels.find((l) => l.level === map.unlocked);
-    const done = lv ? lv.units.filter((u) => u.tries > 0).length : 0; const tot = lv ? lv.units.length : 0;
+  const card = (map, title, sub, ic, arFont) => {
+    const top = topOpen(map); const done = map.levels.reduce((s, l) => s + l.passed, 0); const tot = map.levels.reduce((s, l) => s + l.n, 0);
     const nt = nextTarget(map);
-    return `<div class="card"><div class="row between"><div class="row"><div class="avatar" style="border-radius:12px;${lang === 'ar' ? 'font-family:var(--font-ar);font-size:18px' : ''}">${LANG[lang].flag}</div><div><h3 class="mb0">${LANG[lang].name}</h3><small>${LANG[lang].skill}</small></div></div>${lvChip(lang, map.unlocked)}</div>
-      <div class="mt16 row between"><small>Kemajuan level ${esc(lvName(lang, map.unlocked))}</small><small><b>${done}</b> / ${tot} unit</small></div>
+    return `<div class="card"><div class="row between"><div class="row"><div class="avatar" style="border-radius:12px;${arFont ? 'font-family:var(--font-ar);font-size:18px' : ''}">${ic}</div><div><h3 class="mb0">${title}</h3><small>${sub}</small></div></div>${lvChip(map.lang, top)}</div>
+      <div class="mt16 row between"><small>${T('Stage lulus')}</small><small><b>${done}</b> / ${tot}</small></div>
       <div class="bar mt8"><i style="width:${tot ? Math.round(done * 100 / tot) : 0}%"></i></div>
-      <div class="mt16 card soft" style="padding:12px 14px"><small>Berikutnya</small><div class="${lang === 'ar' ? 'ar-inline' : ''}" style="font-weight:700">${esc(nt.text)}</div></div>
-      <div class="row mt16"><a class="btn" href="${nt.href}">Lanjutkan</a><a class="btn ghost" href="#/learn/${lang}">Peta belajar</a></div></div>`;
+      <div class="mt16 card soft" style="padding:12px 14px"><small>${T('Berikutnya')}</small><div class="${map.lang === 'ar' ? 'ar-inline' : ''}" style="font-weight:700">${esc(nt.text)}</div></div>
+      <div class="row mt16"><a class="btn" href="${nt.href}">${T('Lanjutkan')}</a><a class="btn ghost" href="${mapHref(map.track, map.lang)}">${T('Peta belajar')}</a></div></div>`;
   };
   const sched = me.schedules || [];
   const earned = new Set((me.badges || []).map((b) => b.code));
@@ -432,57 +463,175 @@ route(/^\/$/, async () => {
         </div>
       </div>
     </section>
-    <div class="grid g2 mt24">${langCard(mAr)}${langCard(mEn)}</div>
+    <div class="grid g3 mt24">${card(mAr, "Istima' · Bahasa Arab", T('Menyimak & menjawab'), 'ع', true)}${card(mIm, "Imla' Roqmi", T('Menyimak → mengetik Arab'), '✍️', false)}${card(mEn, 'Listening · Bahasa Inggris', T('Menyimak & menjawab'), 'En', false)}</div>
     <div class="grid g2 mt24">
       <div class="card"><div class="card-h"><h3>Jadwal lab</h3><small>${sched.length} terdekat</small></div>
         ${sched.length ? sched.map((s) => `<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line2)"><div style="min-width:120px"><b>${fmtD(s.starts_at)}</b><br><small>${fmtT(s.starts_at)}${s.ends_at ? '–' + fmtT(s.ends_at) : ''}</small></div><div><b>${esc(s.title)}</b><br><small>${esc(s.kind)}${s.lang ? ' · ' + (s.lang === 'both' ? 'Arab & Inggris' : LANG[s.lang].name) : ''}${s.room ? ' · ' + esc(s.room) : ''}</small></div></div>`).join('') : '<div class="empty">Belum ada jadwal dalam 3 pekan ke depan.</div>'}
       </div>
       <div class="card"><div class="card-h"><h3>Aktivitas terakhir</h3><a href="#/history">Semua riwayat →</a></div>
-        ${(me.recent || []).length ? me.recent.map((a) => `<a class="row between" href="#/review/${a.id}" style="padding:10px 0;border-bottom:1px solid var(--line2);color:inherit;text-decoration:none"><div><b class="${a.lang === 'ar' && a.title ? 'ar-inline' : ''}">${esc(a.kind === 'unit' ? a.title : KIND[a.kind] + (a.block ? ' ' + a.block : ''))}</b><br><small>${LANG[a.lang].name} · ${esc(lvName(a.lang, a.level))} · ${fmtDT(a.submitted_at)}</small></div><div style="text-align:right"><b>${num(a.score)}</b><br>${starsHTML(a.stars)}</div></a>`).join('') : '<div class="empty">Belum ada latihan. Ayo mulai unit pertamamu!</div>'}
+        ${(me.recent || []).length ? me.recent.map((a) => `<a class="row between" href="#/review/${a.id}" style="padding:10px 0;border-bottom:1px solid var(--line2);color:inherit;text-decoration:none"><div><b class="${a.lang === 'ar' && a.title ? 'ar-inline' : ''}">${esc(a.kind === 'unit' ? a.title : KIND[a.kind])}</b><br><small>${a.track === 'imla' ? "Imla' Roqmi" : LANG[a.lang].name} · ${esc(lvName(a.lang, a.level))} · ${fmtDT(a.submitted_at)}</small></div><div style="text-align:right"><b>${num(a.score)}</b><br>${starsHTML(a.stars)}</div></a>`).join('') : '<div class="empty">Belum ada latihan. Ayo mulai stage pertamamu!</div>'}
       </div>
     </div>
     <div class="card mt24"><div class="card-h"><h3>Lencana</h3><a href="#/profile">Lihat semua →</a></div>
       <div class="badges">${BADGES.slice(0, 6).map((b) => `<div class="bdg ${earned.has(b.code) ? 'on' : 'off'}"><div class="ic">${b.ic}</div><b>${b.name}</b><small class="muted">${b.desc}</small></div>`).join('')}</div></div>`;
 });
 
-/* ---------- PETA BELAJAR ---------- */
-route(/^\/learn\/(ar|en)$/, async (lang) => {
+/* ---------- PETA BELAJAR (Istima' Arab/Inggris & Imla' Roqmi) ---------- */
+function lockReason(L) {
+  return L.level === 4 ? 'Terbuka setelah semua stage Mutawassith 1 lulus.'
+    : L.level === 5 ? "Terbuka setelah Mubtadi' 1 & 2 tuntas, atau setelah lulus stage 1–2 Mutawassith 1 (jalur loncat)."
+      : L.level === 6 ? 'Terbuka setelah semua stage Mutaqaddim 1 lulus.' : 'Level ini belum memiliki stage.';
+}
+function rulesHTML() {
+  return `<details class="card soft rules"><summary><b>🔓 ${T('Cara membuka level & stage')}</b></summary><ol class="mt8">
+    <li>${T("Di awal, stage 1–2 di Mubtadi' 1, Mubtadi' 2, dan Mutawassith 1 sudah terbuka.")}</li>
+    <li>${T('Di dalam satu level, stage berikutnya terbuka setelah stage sebelumnya lulus (nilai ≥ KKM).')}</li>
+    <li>${T("⚡ Jalur loncat: lulus stage 1–2 Mutawassith 1 → semua Mubtadi' terbuka.")}</li>
+    <li>${T("Mubtadi' 1 & 2 tuntas (atau sudah loncat) → stage 1–2 Mutaqaddim 1 terbuka.")}</li>
+    <li>${T('Mutawassith 1 tuntas → Mutawassith 2 terbuka. Mutaqaddim 1 tuntas → Mutaqaddim 2 terbuka.')}</li>
+    <li>${T('⚡ Lulus stage 1–2 Mutaqaddim 1 → semua level sebelumnya terbuka.')}</li></ol></details>`;
+}
+async function mapPage(track, lang) {
   if (!needStudent()) return;
-  S.lang = lang; localStorage.setItem('lab_lang', lang);
-  shell('learn', spinner());
-  const [, map] = await Promise.all([loadMe(), rpc('lab_course_map', { p_token: S.token, p_lang: lang })]);
-  shell('learn', '');
-  const kelasLv = S.me.kind !== 'santri' ? Math.min(S.me.unlocked.ar, S.me.unlocked.en) : S.me.kelas <= 2 ? 1 : S.me.kelas <= 4 ? 2 : 3;
+  const act = track === 'imla' ? 'imla' : 'learn';
+  if (track === 'istima') { S.lang = lang; localStorage.setItem('lab_lang', lang); }
+  shell(act, spinner());
+  const [, map] = await Promise.all([loadMe(), rpc('lab_course_map', { p_token: S.token, p_lang: lang, p_track: track })]);
+  shell(act, '');
+  const isAr = lang === 'ar'; const pass = S.info?.pass_score ?? 75;
+  const nextId = (map.levels.flatMap((l) => l.units).find((u) => u.open && !u.passed) || {}).id;
   const levelHTML = (L) => {
-    const lv = L.level; const isAr = lang === 'ar';
-    const head = `<div class="level-h"><div class="num">${lv}</div><div style="flex:1"><h3 class="mb0">${esc(lvName(lang, lv))} <span class="ar-inline" style="color:var(--b600);font-weight:600">· ${LV[lang][lv].ar}</span></h3><small>${lv === 1 ? 'Kelas 1–2' : lv === 2 ? 'Kelas 3–4' : 'Kelas 5–6'}</small></div>${L.unlocked ? (L.exam.passed ? '<span class="chip ok">Lulus ✓</span>' : '<span class="chip">Terbuka</span>') : '<span class="chip gray">🔒 Terkunci</span>'}</div>`;
-    if (!L.unlocked) {
-      const prev = map.levels[lv - 2];
-      return `<div class="level locked">${head}<div class="lockbox"><div class="ic">🔒</div><div><b>Buka level ini dengan lulus Ujian Kenaikan ${esc(lvName(lang, lv - 1))}.</b><br><small>Selesaikan minimal ${prev.exam.min_units} unit di level ${esc(lvName(lang, lv - 1))} (sekarang ${prev.exam.done_units}), lalu raih nilai ≥ ${S.info?.pass_score ?? 75} di ujiannya.</small></div></div></div>`;
-    }
-    const firstUntried = L.units.find((u) => !u.tries);
-    const nodes = [];
-    L.units.forEach((u) => {
-      const cls = ['node', u.tries ? 'done' : '', firstUntried && firstUntried.id === u.id ? 'next' : ''].join(' ');
-      nodes.push(`<a class="${cls}" href="#/unit/${u.id}" style="text-decoration:none"><div class="row between"><span class="n">${u.seq}</span>${u.tries ? starsHTML(u.stars) : (u.has_video ? '' : '<small title="Dibacakan ustadz/ustadzah">📖</small>')}</div><div class="t ${isAr ? 'ar-inline' : ''}" ${isAr ? 'dir="rtl"' : ''}>${esc(u.title)}</div><div class="meta"><span>${u.qcount} soal${u.duration_sec ? ' · ' + fmtDur(u.duration_sec) : ''}</span><span>${u.best != null ? '<b>' + num(u.best) + '</b>' : ''}</span></div></a>`);
-      if (u.seq % 4 === 0) {
-        const q = L.quizzes[u.seq / 4 - 1];
-        if (q) nodes.push(`<a class="node check ${q.ready ? '' : 'disabled'}" href="${q.ready ? `#/quiz/${lang}/${lv}/${q.block}` : 'javascript:void(0)'}" ${q.ready ? '' : `title="Kerjakan unit ${u.seq - 3}–${u.seq} dulu"`} style="text-decoration:none"><div class="row between"><span class="n">✓</span>${q.best != null ? `<b>${num(q.best)}</b>` : ''}</div><div class="t">Kuis gabungan ${q.block}</div><div class="meta"><span>Unit ${u.seq - 3}–${u.seq}</span><span>${q.ready ? '⏱' : '🔒'}</span></div></a>`);
-      }
+    const lv = L.level; const tierHead = lv % 2 === 1 ? `<div class="tier-h t${LV6[lv].tier}"><b>${TIERS[LV6[lv].tier].name}</b> <span class="ar-inline">${TIERS[LV6[lv].tier].ar}</span><small>${T(TIERS[LV6[lv].tier].d)}</small></div>` : '';
+    const st = L.complete ? '<span class="chip ok">Tuntas ✓</span>' : L.full && !map.staff ? '<span class="chip">⚡ Terbuka semua</span>' : L.open ? '<span class="chip">Terbuka</span>' : '<span class="chip gray">🔒 Terkunci</span>';
+    const head = `<div class="level-h"><div class="num">${lv}</div><div style="flex:1"><h3 class="mb0">${esc(lvName(lang, lv))} <span class="ar-inline" style="color:var(--b600);font-weight:600">· ${LV6[lv].ar}</span></h3><small>${L.passed} / ${L.n} ${T('stage lulus')}</small></div>${st}</div>`;
+    if (!L.open) return `${tierHead}<div class="level locked">${head}<div class="lockbox"><div class="ic">🔒</div><div><b>${T(lockReason(L))}</b><br><small>${T('Stage lulus jika nilainya')} ≥ ${pass}.</small></div></div></div>`;
+    const gate = map.staff ? '' : lv === 3 && !map.gate_w ? `<div class="gate-tip">⚡ <b>${T('Jalur loncat')}</b>: ${T("lulus stage 1 dan 2 di level ini untuk membuka semua Mubtadi' sekaligus.")}</div>`
+      : lv === 5 && !map.gate_q ? `<div class="gate-tip">⚡ <b>${T('Jalur loncat')}</b>: ${T('lulus stage 1 dan 2 di level ini untuk membuka semua level sebelumnya.')}</div>` : '';
+    const nodes = L.units.map((u) => {
+      const cls = ['node', u.passed ? 'done' : '', u.open ? '' : 'disabled', u.id === nextId ? 'next' : ''].join(' ');
+      const media = track === 'imla' ? '✍️' : u.has_media ? '' : u.has_tts ? '<small title="Audio dibacakan mesin suara">🔊</small>' : '<small title="Dibacakan ustadz/ustadzah">📖</small>';
+      return `<a class="${cls}" href="${u.open ? `#/unit/${u.id}` : 'javascript:void(0)'}" ${u.open ? '' : `title="${esc(T('Lulus stage sebelumnya dulu.'))}"`} style="text-decoration:none"><div class="row between"><span class="n">${u.open ? u.pos : '🔒'}</span>${u.tries ? starsHTML(u.stars) : media}</div><small class="stg">Stage ${u.pos}</small><div class="t ${isAr ? 'ar-inline' : ''}" ${isAr ? 'dir="rtl"' : ''}>${esc(u.title)}</div><div class="meta"><span>${u.qcount} ${track === 'imla' ? T('butir') : T('soal')}</span><span>${u.best != null ? '<b>' + num(u.best) + '</b>' : ''}</span></div></a>`;
     });
-    const ex = L.exam; const examReady = ex.done_units >= ex.min_units;
-    nodes.push(`<a class="node exam ${examReady ? '' : 'disabled'}" href="${examReady ? `#/exam/${lang}/${lv}` : 'javascript:void(0)'}" style="text-decoration:none"><div class="row between"><span class="n">🏁</span>${ex.best != null ? `<b>${num(ex.best)}</b>` : ''}</div><div class="t">${lv < 3 ? 'Ujian kenaikan level' : 'Ujian akhir level'}</div><div class="meta"><span>${examReady ? (ex.passed ? 'Lulus ✓' : 'Siap dikerjakan') : `${ex.done_units}/${ex.min_units} unit`}</span><span>${examReady ? '⏱' : '🔒'}</span></div></a>`);
-    return `<div class="level">${head}<div class="level-b"><div class="row between mb16"><small>${L.units.filter((u) => u.tries).length} dari ${L.units.length} unit dikerjakan · ujian terbuka setelah ${ex.min_units} unit</small><div class="bar" style="width:200px"><i style="width:${L.units.length ? Math.round(L.units.filter((u) => u.tries).length * 100 / L.units.length) : 0}%"></i></div></div>${L.units.length ? `<div class="path">${nodes.join('')}</div>` : '<div class="empty">Materi level ini sedang disiapkan.</div>'}</div></div>`;
+    if (track === 'istima' && L.exam) {
+      const ex = L.exam;
+      nodes.push(`<a class="node exam ${ex.ready ? '' : 'disabled'}" href="${ex.ready ? `#/exam/${lang}/${lv}` : 'javascript:void(0)'}" style="text-decoration:none"><div class="row between"><span class="n">🏁</span>${ex.best != null ? `<b>${num(ex.best)}</b>` : ''}</div><small class="stg">${T('Ujian level')}</small><div class="t">${T('Ujian')} ${esc(lvName(lang, lv))}</div><div class="meta"><span>${ex.ready ? (ex.passed ? 'Lulus ✓' : T('Siap dikerjakan')) : T('Tuntaskan 5 stage')}</span><span>${ex.ready ? '⏱' : '🔒'}</span></div></a>`);
+    }
+    return `${tierHead}<div class="level">${head}<div class="level-b">${gate}${L.units.length ? `<div class="path">${nodes.join('')}</div>` : '<div class="empty">Materi level ini sedang disiapkan.</div>'}</div></div>`;
   };
-  $('.page').innerHTML = `<div class="row between mb16"><div><h1 class="mb0">Peta belajar</h1><p class="muted mb0">${S.me.kind === 'guru' ? T('Semua level terbuka untuk guru.') : `${S.me.kind === 'umum' ? T('Level awalmu sesuai pilihan saat mendaftar:') : T('Level awalmu sesuai kelas:')} <b>${esc(lvName(lang, kelasLv))}</b>. ${T('Level di bawahnya selalu bisa dibuka untuk mengulang.')}`}</p></div>
-      <div class="lang-tabs"><button data-l="ar" class="${lang === 'ar' ? 'on' : ''}">Bahasa Arab</button><button data-l="en" class="${lang === 'en' ? 'on' : ''}">Bahasa Inggris</button></div></div>
-    <div class="col" style="gap:20px">${map.levels.map(levelHTML).join('')}</div>`;
+  const title = track === 'imla' ? "Imla' Roqmi · الإملاء الرقمي" : `${LANG[lang].skill} · ${LANG[lang].name}`;
+  $('.page').innerHTML = `<div class="row between mb16"><div><h1 class="mb0">${title}</h1><p class="muted mb0">${map.staff ? T('Semua level terbuka untuk guru dan admin.') : track === 'imla' ? T('Dengarkan, lalu ketik dengan huruf Arab. Enam level, lima stage per level.') : T('Simak materinya, lalu kerjakan soal pilihan, tarkib, kalimat serupa, dan esai.')}</p></div>
+      ${track === 'istima' ? `<div class="lang-tabs"><button data-l="ar" class="${lang === 'ar' ? 'on' : ''}">Bahasa Arab</button><button data-l="en" class="${lang === 'en' ? 'on' : ''}">Bahasa Inggris</button></div>` : `<a class="btn ghost" href="#/panduan/imla">📘 ${T("Panduan Imla'")}</a>`}</div>
+    ${map.staff ? '' : rulesHTML()}
+    <div class="col" style="gap:16px">${map.levels.map(levelHTML).join('')}</div>`;
   $$('.lang-tabs button').forEach((b) => { b.onclick = () => go(`/learn/${b.dataset.l}`); });
-});
+}
+route(/^\/learn\/(ar|en)$/, (lang) => mapPage('istima', lang));
+route(/^\/imla$/, () => mapPage('imla', 'ar'));
 
-/* ---------- LATIHAN / KUIS / UJIAN ---------- */
+/* ---------- suara mesin (TTS) untuk stage teks & imla ---------- */
+const VOICE = { list: [] };
+function loadVoices() { try { VOICE.list = window.speechSynthesis ? speechSynthesis.getVoices() : []; } catch { VOICE.list = []; } }
+if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+function voicesFor(lang) {
+  const pre = lang === 'en' ? 'en' : 'ar';
+  const score = (x) => (/natural|online|neural/i.test(x.name) ? 4 : 0) + (/google|microsoft/i.test(x.name) ? 1 : 0) + (pre === 'en' && /us|gb/i.test(x.lang) ? 1 : 0);
+  return VOICE.list.filter((x) => (x.lang || '').toLowerCase().replace('_', '-').startsWith(pre)).sort((a, b) => score(b) - score(a));
+}
+const unveil = (s) => { if (!s) return ''; try { const b = Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); return [...new TextDecoder().decode(b)].reverse().join(''); } catch { return ''; } };
+const SPK = { id: 0 };
+function stopSpeak() { SPK.id++; try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch { /* */ } }
+// membacakan teks per kalimat; baris "Nama: …" dibacakan dengan suara bergantian bila ada lebih dari satu suara
+function speak(text, { lang = 'ar', rate = 1, onend, pause = 350 } = {}) {
+  stopSpeak(); loadVoices();
+  const my = SPK.id; const vs = voicesFor(lang);
+  if (!vs.length) { onend && onend(false); return false; }
+  const speakers = {}; let si = 0; const parts = [];
+  String(text || '').split(/\n+/).map((l) => l.trim()).filter(Boolean).forEach((l) => {
+    const m = l.match(/^([^:：\d]{1,24})[:：]\s*(.+)$/); let voice = vs[0];
+    if (m) { const k = m[1].trim(); if (!(k in speakers)) speakers[k] = vs[(si++) % vs.length]; voice = speakers[k]; if (vs.length < 2) parts.push({ t: k, voice }); }
+    (m ? m[2] : l).replace(/\|/g, '، ').split(/(?<=[.!؟?])\s+/).forEach((seg) => { if (seg.trim()) parts.push({ t: seg.trim(), voice }); });
+  });
+  let i = 0;
+  const next = () => {
+    if (my !== SPK.id) return;
+    if (i >= parts.length) { onend && onend(true); return; }
+    const p = parts[i++]; const u = new SpeechSynthesisUtterance(p.t);
+    u.voice = p.voice; u.lang = p.voice.lang; u.rate = rate;
+    u.onend = () => setTimeout(next, pause); u.onerror = () => setTimeout(next, 120);
+    speechSynthesis.speak(u);
+  };
+  next(); return true;
+}
+
+/* ---------- keyboard Arab: tombol fisik → huruf Arab (tata letak Arabic 101) + keyboard layar ---------- */
+const AR101 = {
+  Backquote: ['ذ', 'ّ'], KeyQ: ['ض', 'َ'], KeyW: ['ص', 'ً'], KeyE: ['ث', 'ُ'], KeyR: ['ق', 'ٌ'], KeyT: ['ف', 'لإ'], KeyY: ['غ', 'إ'], KeyU: ['ع', '‘'], KeyI: ['ه', '÷'], KeyO: ['خ', '×'], KeyP: ['ح', '؛'], BracketLeft: ['ج', '<'], BracketRight: ['د', '>'],
+  KeyA: ['ش', 'ِ'], KeyS: ['س', 'ٍ'], KeyD: ['ي', ']'], KeyF: ['ب', '['], KeyG: ['ل', 'لأ'], KeyH: ['ا', 'أ'], KeyJ: ['ت', 'ـ'], KeyK: ['ن', '،'], KeyL: ['م', '/'], Semicolon: ['ك', ':'], Quote: ['ط', '"'],
+  KeyZ: ['ئ', '~'], KeyX: ['ء', 'ْ'], KeyC: ['ؤ', '}'], KeyV: ['ر', '{'], KeyB: ['لا', 'لآ'], KeyN: ['ى', 'آ'], KeyM: ['ة', '’'], Comma: ['و', ','], Period: ['ز', '.'], Slash: ['ظ', '؟']
+};
+const KB_ROWS = [['Backquote', 'KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP', 'BracketLeft', 'BracketRight'],
+  ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Quote'], ['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM', 'Comma', 'Period', 'Slash']];
+const KB_LAT = { Backquote: '`', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/' };
+const KB = { target: null, shift: false };
+const kbOn = () => localStorage.getItem('lab_kb_on') !== '0';
+function insertAtCaret(el, ch) {
+  if (!el || el.readOnly) return;
+  const s = el.selectionStart ?? el.value.length; const e = el.selectionEnd ?? s;
+  el.value = el.value.slice(0, s) + ch + el.value.slice(e); el.selectionStart = el.selectionEnd = s + ch.length;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function kbdHTML(demo = false) {
+  return `<div class="kbd ${demo ? 'demo' : ''} ${KB.shift ? 'shift' : ''}" data-kbd>${KB_ROWS.map((r, ri) => `<div class="kr r${ri}">${r.map((c) => `<button type="button" class="k" data-code="${c}" tabindex="-1"><i>${KB_LAT[c] || c.replace('Key', '')}</i><b>${AR101[c][0]}</b><s>${AR101[c][1]}</s></button>`).join('')}</div>`).join('')}
+    <div class="kr r3"><button type="button" class="k wide" data-kfn="shift" tabindex="-1"><b>⇧ Shift</b><i>${T('harakat')}</i></button><button type="button" class="k space" data-kfn="space" tabindex="-1"><b>${T('spasi')}</b></button><button type="button" class="k wide" data-kfn="back" tabindex="-1"><b>⌫</b><i>${T('hapus')}</i></button></div></div>`;
+}
+function kbBar(show) {
+  return `<div class="kbbar no-print"><label class="check"><input type="checkbox" data-kbon ${kbOn() ? 'checked' : ''}><span>${T('Ketik huruf Arab otomatis')} <small class="muted">(${T('tanpa ganti bahasa Windows')})</small></span></label><button type="button" class="btn ghost sm" data-kbshow>⌨️ ${show ? T('Sembunyikan keyboard') : T('Tampilkan keyboard')}</button></div>${show ? kbdHTML() : ''}`;
+}
+function flashKey(code) { const k = $(`.kbd [data-code="${code}"]`); if (k) { k.classList.add('hit'); setTimeout(() => k.classList.remove('hit'), 160); } }
+function bindArabicInput(root, rerender) {
+  $$('textarea[data-ar], input[data-ar]', root).forEach((el) => {
+    el.addEventListener('focus', () => { KB.target = el; });
+    el.addEventListener('keydown', (e) => {
+      if (!kbOn() || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      const m = AR101[e.code]; if (!m) return;
+      e.preventDefault(); insertAtCaret(el, m[e.shiftKey ? 1 : 0]); flashKey(e.code);
+    });
+    if (!KB.target) KB.target = el;
+  });
+  const on = $('[data-kbon]', root); if (on) on.onchange = () => { localStorage.setItem('lab_kb_on', on.checked ? '1' : '0'); };
+  const sh = $('[data-kbshow]', root); if (sh) sh.onclick = () => { localStorage.setItem('lab_kb_show', localStorage.getItem('lab_kb_show') === '1' ? '0' : '1'); rerender && rerender(); };
+  $$('.kbd .k', root).forEach((b) => {
+    b.onmousedown = (e) => e.preventDefault();
+    b.onclick = () => {
+      const t = KB.target; const fn = b.dataset.kfn;
+      if (fn === 'shift') { KB.shift = !KB.shift; $$('.kbd', root).forEach((k) => k.classList.toggle('shift', KB.shift)); return; }
+      if (!t) return; t.focus();
+      if (fn === 'space') insertAtCaret(t, ' ');
+      else if (fn === 'back') { const s = t.selectionStart, e = t.selectionEnd; if (s === e && s > 0) { t.value = t.value.slice(0, s - 1) + t.value.slice(e); t.selectionStart = t.selectionEnd = s - 1; } else { t.value = t.value.slice(0, s) + t.value.slice(e); t.selectionStart = t.selectionEnd = s; } t.dispatchEvent(new Event('input', { bubbles: true })); }
+      else { insertAtCaret(t, AR101[b.dataset.code][KB.shift ? 1 : 0]); if (KB.shift) { KB.shift = false; $$('.kbd', root).forEach((k) => k.classList.remove('shift')); } }
+    };
+  });
+}
+
+/* ---------- perbandingan tulisan (imla) ---------- */
+const stripAr = (s) => String(s || '').replace(/\|/g, ' ').replace(/[ً-ٰٟـۖ-ۭ]/g, '').replace(/ٱ/g, 'ا').replace(/[^ء-ي0-9a-zA-Z ]+/g, ' ').replace(/\s+/g, ' ').trim();
+function diffHTML(typed, model) {
+  const a = [...stripAr(typed)]; const b = [...stripAr(model)]; const n = a.length, m = b.length;
+  if (!n) return `<span class="d-miss">${esc(b.join(''))}</span>`;
+  const W = m + 1; const D = new Uint16Array((n + 1) * W);
+  for (let i = 0; i <= n; i++) D[i * W] = i; for (let j = 0; j <= m; j++) D[j] = j;
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) D[i * W + j] = Math.min(D[(i - 1) * W + j] + 1, D[i * W + j - 1] + 1, D[(i - 1) * W + j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  const out = []; let i = n, j = m;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && D[i * W + j] === D[(i - 1) * W + j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)) { out.push(a[i - 1] === b[j - 1] ? ['ok', a[i - 1]] : ['bad', a[i - 1], b[j - 1]]); i--; j--; }
+    else if (i > 0 && D[i * W + j] === D[(i - 1) * W + j] + 1) { out.push(['extra', a[i - 1]]); i--; }
+    else { out.push(['miss', b[j - 1]]); j--; }
+  }
+  return out.reverse().map(([k, c, w]) => k === 'ok' ? esc(c) : k === 'bad' ? `<span class="d-bad" title="${esc(T('seharusnya'))} ${esc(w)}">${c === ' ' ? '␣' : esc(c)}</span>` : k === 'extra' ? `<span class="d-extra" title="${esc(T('lebih'))}">${c === ' ' ? '␣' : esc(c)}</span>` : `<span class="d-miss" title="${esc(T('kurang'))}">${w === ' ' ? '␣' : esc(w)}</span>`).join('');
+}
+
+/* ---------- LATIHAN STAGE / UJIAN LEVEL ---------- */
 route(/^\/unit\/(\d+)$/, (id) => practice({ p_kind: 'unit', p_unit_id: Number(id) }));
-route(/^\/quiz\/(ar|en)\/(\d)\/(\d)$/, (lang, lv, b) => practice({ p_kind: 'quiz', p_lang: lang, p_level: Number(lv), p_block: Number(b) }));
 route(/^\/exam\/(ar|en)\/(\d)$/, (lang, lv) => practice({ p_kind: 'exam', p_lang: lang, p_level: Number(lv) }));
 
 async function practice(params) {
@@ -496,19 +645,20 @@ async function practice(params) {
     shell('learn', `<div class="card" style="max-width:560px;margin:40px auto;text-align:center"><div style="font-size:44px">🔒</div><h2>Belum bisa dibuka</h2><p class="muted">${esc(errMsg(e))}</p><a class="btn" href="#/learn/${S.lang}">Kembali ke peta belajar</a></div>`);
     return;
   }
+  if (data.track === 'imla') return imlaPractice(data);
   const P = S.practice = { data, ans: {}, idx: 0, flat: [], t0: Date.now(), unlocked: {}, active: true, done: false, gi: -1, plays: {}, embedEnd: {} };
   data.groups.forEach((g, gi) => {
     g.questions.forEach((q) => P.flat.push({ ...q, gi }));
-    P.unlocked[gi] = !(data.kind === 'unit' && videoSrc(g.unit));
+    P.unlocked[gi] = !(data.kind === 'unit' && (videoSrc(g.unit) || g.unit.tts));
   });
   const lang = data.lang; S.lang = lang;
   const g0 = data.groups[0].unit;
-  const title = data.kind === 'unit' ? g0.title : data.kind === 'quiz' ? `Kuis gabungan ${data.block} · Unit ${(data.block - 1) * 4 + 1}–${data.block * 4}` : (data.level < 3 ? 'Ujian kenaikan level' : 'Ujian akhir level');
-  shell('learn', `<div class="crumb"><a href="#/learn/${lang}">Peta belajar</a> › ${LANG[lang].name} › ${esc(lvName(lang, data.level))}</div>
+  const title = data.kind === 'unit' ? g0.title : `${T('Ujian')} ${lvName(lang, data.level)}`;
+  shell('learn', `<div class="crumb"><a href="#/learn/${lang}">Peta belajar</a> › ${LANG[lang].name} › ${esc(lvName(lang, data.level))}${data.kind === 'unit' ? ` › Stage ${g0.seq}` : ''}</div>
     <div class="row between"><div><div class="row mb8"><span class="chip dark">${KIND[data.kind]}${data.kind === 'unit' ? ' ' + g0.seq : ''}</span>${lvChip(lang, data.level)}<span class="chip gray">${LANG[lang].name}</span></div>
       <h1 class="mb0 ${lang === 'ar' && data.kind === 'unit' ? 'ar' : ''}" style="${lang === 'ar' && data.kind === 'unit' ? 'text-align:left;direction:rtl;display:inline-block' : ''}">${esc(title)}</h1>
       ${data.kind === 'unit' && g0.title_id ? `<div class="muted">${esc(g0.title_id)}</div>` : ''}</div>
-      <div class="row">${data.time_limit_sec ? `<span class="timer" id="timer">${fmtDur(data.time_limit_sec)}</span>` : ''}<button class="btn" id="btnSubmit">Kumpulkan</button></div></div>
+      <div class="row">${data.time_limit_sec ? `<span class="timer" id="timer">${fmtDur(data.time_limit_sec)}</span>` : ''}<a class="btn ghost sm" href="#/panduan" target="_blank">📘 ${T('Panduan')}</a><button class="btn" id="btnSubmit">Kumpulkan</button></div></div>
     ${data.kind !== 'unit' ? `<div class="card soft mt16" style="padding:12px 16px"><b>Petunjuk:</b> ${data.groups.length} materi simakan, ${P.flat.length} soal${data.time_limit_sec ? `, waktu ${Math.round(data.time_limit_sec / 60)} menit` : ''}. Setiap soal memakai materi yang ditampilkan di sebelah kiri. Jawaban dikumpulkan otomatis saat waktu habis.</div>` : ''}
     <div class="practice mt16"><div class="col" id="pv"></div><div class="col" id="pq"></div></div>`);
   $('#btnSubmit').onclick = () => submitPractice(false);
@@ -524,31 +674,54 @@ async function practice(params) {
   document.onkeydown = (e) => {
     if (!S.practice || !S.practice.active || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
     const q = P.flat[P.idx];
-    if (/^[1-5]$/.test(e.key) && P.unlocked[q.gi]) { const i = Number(e.key) - 1; if (i < q.options.length) { P.ans[q.id] = i; renderQ(); } }
+    if (q.qtype === 'mcq' && /^[1-5]$/.test(e.key) && P.unlocked[q.gi]) { const i = Number(e.key) - 1; if (i < q.options.length) { P.ans[q.id] = i; renderQ(); } }
     if (e.key === 'ArrowRight' && P.idx < P.flat.length - 1) { P.idx++; renderQ(); }
     if (e.key === 'ArrowLeft' && P.idx > 0) { P.idx--; renderQ(); }
   };
 }
+const VTYPE = { mufradat: 'Mufradat', ibarah: "Ungkapan & idiom (ta'bir)", uslub: 'Asalib (pola kalimat)' };
 function vocabHTML(u, lang) {
   const v = Array.isArray(u.vocab) ? u.vocab : [];
   if (!v.length) return '';
-  return `<div class="card"><div class="card-h"><h3>${lang === 'ar' ? 'Mufradat kunci' : 'Key vocabulary'}</h3><small>Pelajari sebelum menyimak</small></div><div class="vocab">${v.map((x) => `<div><b class="${lang === 'ar' ? 'ar-inline' : ''}">${esc(x.term)}</b><span>${esc(x.meaning)}</span></div>`).join('')}</div></div>`;
+  const ar = lang === 'ar';
+  const groups = ['mufradat', 'ibarah', 'uslub'].map((t) => [t, v.filter((x) => (x.type || 'mufradat') === t)]).filter(([, l]) => l.length);
+  const lab = (t) => ar ? VTYPE[t] : t === 'mufradat' ? 'Key vocabulary' : t === 'ibarah' ? 'Expressions & idioms' : 'Patterns';
+  return `<div class="card"><div class="card-h"><h3>${ar ? "Mufradat, ta'bir & asalib" : 'Vocabulary & expressions'}</h3><small>${T('Pelajari sebelum menyimak')}</small></div>${groups.map(([t, l]) => `<div class="vgroup"><div class="vg-h ${t}">${lab(t)}</div><div class="vocab">${l.map((x) => `<div><b class="${ar ? 'ar-inline' : ''}">${esc(x.term)}</b><span>${esc(x.meaning)}</span>${x.ex ? `<small class="${ar ? 'ar-inline' : ''} vex">${esc(x.ex)}</small>` : ''}</div>`).join('')}</div></div>`).join('')}</div>`;
 }
 function embedWait(u) { return Math.max(45, Math.min(300, u?.duration_sec ? Math.round(u.duration_sec * 0.8) : 120)); }
+function ttsBox(id, lang, rate = 1) {
+  return `<div class="audiobox tts" id="${id}"><div class="aud-ic">🔊</div><div class="aud-t">${T('Audio simakan')}</div>
+    <div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn white" data-tts="play">▶ ${T('Putar')}</button><button class="btn ghost-w sm" data-tts="stop">■ ${T('Berhenti')}</button><span style="opacity:.75;font-size:13px">${T('Kecepatan')}</span><button class="spd ${rate < 1 ? 'on' : ''}" data-rate="0.75">0.75×</button><button class="spd ${rate >= 1 ? 'on' : ''}" data-rate="1">1×</button></div>
+    <small class="tts-st" data-tts-st></small></div>`;
+}
 function renderPlayer(gi) {
   const P = S.practice; const u = P.data.groups[gi].unit; const src = videoSrc(u); const lang = P.data.lang; const kind = mediaKind(src);
+  const text = !src && u.tts ? unveil(u.tts) : '';
   const ctl = kind === 'embed' ? `<div class="player-ctl"><span style="font-size:13px;opacity:.85">▶ Putar dari pemutar resmi sumber. Pakai headset.</span><span class="sp"></span><a class="btn white sm" target="_blank" rel="noopener" href="${esc(u.source_url)}">Halaman sumber ↗</a></div>`
     : `<div class="player-ctl"><button data-rw title="Mundur 5 detik">⟲ 5 dtk</button><span style="opacity:.7;font-size:13px">Kecepatan</span><button data-sp="0.75">0.75×</button><button data-sp="1" class="on">1×</button><button data-sp="1.25">1.25×</button><span class="sp"></span><span id="plays" style="font-size:13px;opacity:.8">Diputar ${P.plays[gi] || 0}×</span></div>`;
-  const readAloud = `<div class="novideo"><div><div style="font-size:40px">📖</div><h3 style="color:#fff">Dibacakan ustadz/ustadzah</h3><p style="color:#BFD4FB">Materi unit ini berupa teks bacaan dari sumbernya (tanpa video). Simak bacaan ustadz/ustadzah lewat headset, lalu kerjakan soalnya.</p></div></div>`;
-  $('#pv').innerHTML = `${P.data.groups.length > 1 ? `<div class="row between"><b>Materi ${gi + 1} dari ${P.data.groups.length}</b><small class="${lang === 'ar' ? 'ar-inline' : ''}">Unit ${u.seq}: ${esc(u.title)}</small></div>` : ''}
-    <div class="player">${src ? mediaTag(src, 'vid', 'oncontextmenu="return false"') + ctl : readAloud}</div>
-    <div class="source"><div class="ic">i</div><div><b>Sumber:</b> ${esc(u.source_name)} — <a href="${esc(u.source_url)}" target="_blank" rel="noopener">${esc(shortUrl(u.source_url))}</a>${u.license_note ? `<br><span class="muted">${esc(u.license_note)}</span>` : ''}</div></div>
+  const readAloud = `<div class="novideo"><div><div style="font-size:40px">📖</div><h3 style="color:#fff">Dibacakan ustadz/ustadzah</h3><p style="color:#BFD4FB">Materi stage ini berupa teks bacaan dari sumbernya (tanpa video). Simak bacaan ustadz/ustadzah lewat headset, lalu kerjakan soalnya.</p></div></div>`;
+  $('#pv').innerHTML = `${P.data.groups.length > 1 ? `<div class="row between"><b>Materi ${gi + 1} dari ${P.data.groups.length}</b><small class="${lang === 'ar' ? 'ar-inline' : ''}">Stage ${u.seq}: ${esc(u.title)}</small></div>` : ''}
+    <div class="player">${src ? mediaTag(src, 'vid', 'oncontextmenu="return false"') + ctl : text ? ttsBox('tts', lang) : readAloud}</div>
+    ${u.guide && P.data.kind === 'unit' ? `<div class="card soft" style="padding:12px 14px;font-size:14px"><b>📌 ${T('Petunjuk stage')}:</b> ${esc(u.guide)}</div>` : ''}
+    <div class="source"><div class="ic">i</div><div><b>Sumber:</b> ${esc(u.source_name)}${/^https?:/.test(u.source_url || '') ? ` — <a href="${esc(u.source_url)}" target="_blank" rel="noopener">${esc(shortUrl(u.source_url))}</a>` : ''}${u.license_note ? `<br><span class="muted">${esc(u.license_note)}</span>` : ''}</div></div>
     ${u.summary && P.data.kind === 'unit' ? `<div class="card soft" style="padding:12px 14px;font-size:14px"><b>Tentang materi:</b> ${esc(u.summary)}</div>` : ''}
     ${vocabHTML(u, lang)}`;
   const unlock = () => { if (!P.unlocked[gi]) { P.unlocked[gi] = true; toast('Soal terbuka. Selamat mengerjakan!', 'ok'); renderQ(); } };
+  if (text) {
+    let rate = 1; const box = $('#tts'); const stEl = $('[data-tts-st]', box);
+    const upd = (m) => { stEl.textContent = m; };
+    upd(voicesFor(lang).length ? `${T('Diputar')} ${P.plays[gi] || 0}× · ${T('pakai headset')}` : T('Peramban ini belum punya suara bahasa Arab. Buka dengan Microsoft Edge, atau minta ustadz membacakan.'));
+    $('[data-tts=play]', box).onclick = () => {
+      P.plays[gi] = (P.plays[gi] || 0) + 1; upd(`▶ ${T('Sedang diputar…')} (${P.plays[gi]}×)`);
+      const ok = speak(text, { lang, rate, onend: (done) => { upd(`${T('Diputar')} ${P.plays[gi]}×`); if (done) unlock(); } });
+      if (!ok) upd(T('Suara bahasa ini tidak tersedia di peramban. Pakai Microsoft Edge atau minta ustadz membacakan.'));
+    };
+    $('[data-tts=stop]', box).onclick = () => { stopSpeak(); upd(`${T('Diputar')} ${P.plays[gi] || 0}×`); };
+    $$('[data-rate]', box).forEach((b) => { b.onclick = () => { rate = Number(b.dataset.rate); $$('[data-rate]', box).forEach((x) => x.classList.toggle('on', x === b)); }; });
+    return;
+  }
   const v = $('#vid');
   if (v && kind === 'embed') {
-    // pemutar lintas-domain tidak memberi tahu posisi putar: soal dibuka dengan hitung mundur
     if (P.unlocked[gi] || P.embedEnd[gi]) return;
     const start = () => { if (P.embedEnd[gi] || P.unlocked[gi]) return; P.embedEnd[gi] = Date.now() + embedWait(u) * 1000; tickEmbed(); };
     const onBlur = () => { if (document.activeElement === v) { start(); window.removeEventListener('blur', onBlur); } };
@@ -577,30 +750,50 @@ function tickEmbed() {
     if (!pending) { clearInterval(S.embedTimer); S.embedTimer = null; }
   }, 500);
 }
+const hasAns = (v) => v != null && String(v).trim() !== '';
+const wcount = (s) => (String(s || '').trim() ? String(s).trim().split(/\s+/).length : 0);
+function qHead(q, lang) {
+  return `<div class="qmeta"><span class="chip cat-${q.skill}">${esc(skillName(q.skill, lang))}${lang === 'ar' && SKILL_AR[q.skill] ? ` · <span class="ar-inline">${SKILL_AR[q.skill]}</span>` : ''}</span><span class="chip gray">${esc(qtypeName(q.qtype, lang))}</span><span class="chip gray">${num(q.points, q.points % 1 ? 1 : 0)} ${T('poin')}</span></div>
+    ${q.objective ? `<div class="qobj">🎯 <b>${T('Tujuan')}:</b> ${esc(q.objective)}</div>` : ''}`;
+}
 function renderQ() {
   const P = S.practice; if (!P) return;
   const q = P.flat[P.idx]; const lang = P.data.lang; const ar = lang === 'ar';
   if (P.gi !== q.gi) { P.gi = q.gi; renderPlayer(q.gi); }
   const keys = ar ? ['أ', 'ب', 'ج', 'د', 'هـ'] : ['A', 'B', 'C', 'D', 'E'];
-  const n = P.flat.length; const answered = Object.keys(P.ans).length;
-  // arti soal (bahasa Indonesia): terbatas per materi, hanya saat latihan unit
+  const n = P.flat.length; const answered = P.flat.filter((x) => hasAns(P.ans[x.id])).length;
   const tr = P.data.kind === 'unit' ? P.data.tr : null;
   const rev = tr && tr.revealed ? tr.revealed[q.id] : null;
   const trLeft = tr ? Math.max(0, tr.quota - tr.used) : 0;
   const trHTML = !tr || !tr.quota ? '' : rev ? `<div class="trbox" dir="ltr"><b>${T('Arti soal')}:</b> ${esc(rev.p)}</div>`
     : q.has_tr ? `<button class="btn ghost sm trbtn" id="trBtn" ${trLeft ? '' : 'disabled'}>🔍 ${trLeft ? `${T('Lihat arti soal')} · ${T('sisa')} ${trLeft}/${tr.quota}` : T('Kesempatan melihat arti sudah habis')}</button>` : '';
+  const typed = q.qtype !== 'mcq'; const showKb = localStorage.getItem('lab_kb_show') === '1';
+  const input = !typed ? `<div class="opts">${q.options.map((o, i) => `<button class="opt ${ar ? 'ar' : ''} ${P.ans[q.id] === i ? 'sel' : ''}" data-i="${i}"><span class="k">${keys[i]}</span><span>${esc(o)}${rev && Array.isArray(rev.o) && rev.o[i] ? `<small class="tr-o" dir="ltr">${esc(rev.o[i])}</small>` : ''}</span></button>`).join('')}</div>`
+    : `<div class="ansbox"><textarea class="inp ans ${ar ? 'ar' : ''}" id="ansBox" ${ar ? 'data-ar dir="rtl" lang="ar"' : 'dir="ltr" lang="en"'} rows="${q.qtype === 'essay' ? 4 : 2}" spellcheck="false" autocomplete="off" placeholder="${esc(ar ? 'اُكْتُبْ جَوَابَكَ هُنَا…' : 'Type your answer here…')}">${esc(P.ans[q.id] || '')}</textarea>
+       <div class="row between"><small class="muted">${esc(T(QTYPE_HOW[q.qtype] || ''))}</small><small class="muted" id="wc">${wcount(P.ans[q.id])} ${T('kata')}</small></div>${ar ? kbBar(showKb) : ''}</div>`;
   $('#pq').innerHTML = `<div class="qcard">
-    ${!P.unlocked[q.gi] ? (() => { const gu = P.data.groups[q.gi].unit; const k = mediaKind(videoSrc(gu)); const end = P.embedEnd[q.gi];
-      return `<div class="gate"><div><div class="ic">🎧</div><h3>Simak ${k === 'audio' ? 'audionya' : 'videonya'} dulu</h3><p class="muted">${k === 'embed' ? 'Pakai headset dan putar video di sebelah kiri sampai selesai. Soal terbuka otomatis setelah waktu simak habis.' : `Pakai headset. Soal terbuka setelah ${k === 'audio' ? 'audio' : 'video'} diputar sampai hampir selesai.`}</p>${k === 'embed' ? `<p><b id="gateLeft">${end ? `Soal terbuka dalam ${fmtDur(Math.max(0, Math.round((end - Date.now()) / 1000)))}` : 'Hitung mundur mulai saat video diputar'}</b></p>` : ''}<button class="btn ghost sm" id="skipGate">${k === 'audio' ? 'Audio' : 'Video'} tidak bisa diputar?</button></div></div>`; })() : ''}
-    <div class="qtop"><b>Soal ${P.idx + 1} <span class="muted">dari ${n}</span></b><span class="chip gray">${SKILL[q.skill] || 'Soal'}</span></div>
+    ${!P.unlocked[q.gi] ? (() => { const gu = P.data.groups[q.gi].unit; const k = gu.tts && !videoSrc(gu) ? 'tts' : mediaKind(videoSrc(gu)); const end = P.embedEnd[q.gi];
+      return `<div class="gate"><div><div class="ic">🎧</div><h3>${k === 'tts' || k === 'audio' ? T('Simak audionya dulu') : T('Simak videonya dulu')}</h3><p class="muted">${k === 'embed' ? 'Pakai headset dan putar video di sebelah kiri sampai selesai. Soal terbuka otomatis setelah waktu simak habis.' : k === 'tts' ? T('Tekan ▶ Putar di sebelah kiri. Soal terbuka setelah audio selesai diputar.') : `Pakai headset. Soal terbuka setelah ${k === 'audio' ? 'audio' : 'video'} diputar sampai hampir selesai.`}</p>${k === 'embed' ? `<p><b id="gateLeft">${end ? `Soal terbuka dalam ${fmtDur(Math.max(0, Math.round((end - Date.now()) / 1000)))}` : 'Hitung mundur mulai saat video diputar'}</b></p>` : ''}<button class="btn ghost sm" id="skipGate">${k === 'video' || k === 'embed' ? 'Video' : 'Audio'} tidak bisa diputar?</button></div></div>`; })() : ''}
+    <div class="qtop"><b>Soal ${P.idx + 1} <span class="muted">dari ${n}</span></b></div>
     <div class="bar" style="height:6px"><i style="width:${Math.round(answered * 100 / n)}%"></i></div>
+    ${qHead(q, lang)}
     <div class="qprompt ${ar ? 'ar' : ''}">${esc(q.prompt)}</div>
     ${trHTML}
-    <div class="opts">${q.options.map((o, i) => `<button class="opt ${ar ? 'ar' : ''} ${P.ans[q.id] === i ? 'sel' : ''}" data-i="${i}"><span class="k">${keys[i]}</span><span>${esc(o)}${rev && Array.isArray(rev.o) && rev.o[i] ? `<small class="tr-o" dir="ltr">${esc(rev.o[i])}</small>` : ''}</span></button>`).join('')}</div>
+    <details class="qhint"><summary>💡 ${T('Petunjuk cara menjawab')}</summary><p>${esc(q.hint || T(QTYPE_HOW[q.qtype] || ''))}</p></details>
+    ${input}
     <div class="row between mt16"><button class="btn ghost" id="prv" ${P.idx === 0 ? 'disabled' : ''}>← Sebelumnya</button>${P.idx < n - 1 ? '<button class="btn" id="nxt">Berikutnya →</button>' : '<button class="btn ok" id="fin">Kumpulkan jawaban</button>'}</div>
-    <div class="palette">${P.flat.map((x, i) => `<button class="${P.ans[x.id] != null ? 'ans' : ''} ${i === P.idx ? 'cur' : ''}" data-j="${i}">${i + 1}</button>`).join('')}</div>
-    <small class="muted" style="display:block;margin-top:10px">Tip: tekan 1–4 untuk memilih jawaban, panah ← → untuk berpindah soal.</small></div>`;
+    <div class="palette">${P.flat.map((x, i) => `<button class="${hasAns(P.ans[x.id]) ? 'ans' : ''} ${i === P.idx ? 'cur' : ''} ${x.qtype !== 'mcq' ? 'typ' : ''}" data-j="${i}" title="${esc(qtypeName(x.qtype, lang))}">${i + 1}</button>`).join('')}</div>
+    <small class="muted" style="display:block;margin-top:10px">${T('Tip: tekan 1–4 untuk memilih jawaban, panah ← → untuk berpindah soal. Kotak bergaris = soal ketik.')}</small></div>`;
   $$('.opt', $('#pq')).forEach((b) => { b.onclick = () => { P.ans[q.id] = Number(b.dataset.i); renderQ(); }; });
+  const box = $('#ansBox');
+  if (box) {
+    box.addEventListener('input', () => {
+      P.ans[q.id] = box.value; const w = $('#wc'); if (w) w.textContent = `${wcount(box.value)} ${T('kata')}`;
+      const pb = $(`.palette [data-j="${P.idx}"]`); if (pb) pb.classList.toggle('ans', hasAns(box.value));
+    });
+    bindArabicInput($('#pq'), () => renderQ());
+    if (P.unlocked[q.gi]) box.focus();
+  }
   $$('.palette button').forEach((b) => { b.onclick = () => { P.idx = Number(b.dataset.j); renderQ(); }; });
   const prv = $('#prv'); if (prv) prv.onclick = () => { P.idx--; renderQ(); };
   const nxt = $('#nxt'); if (nxt) nxt.onclick = () => { P.idx++; renderQ(); };
@@ -615,9 +808,10 @@ function renderQ() {
 }
 async function submitPractice(auto) {
   const P = S.practice; if (!P || P.done || P.sending) return;
-  const left = P.flat.length - Object.keys(P.ans).length;
+  const left = P.flat.filter((x) => !hasAns(P.ans[x.id])).length;
   if (!auto && left > 0 && !(await confirmBox(`Masih ada ${left} soal yang belum dijawab. Kumpulkan sekarang?`, 'Kumpulkan'))) return;
   P.sending = true; const b = $('#btnSubmit'); if (b) { b.disabled = true; b.textContent = 'Menilai…'; }
+  stopSpeak();
   try {
     const r = await rpc('lab_submit', { p_token: S.token, p_attempt: P.data.attempt_id, p_answers: P.ans, p_duration: Math.round((Date.now() - P.t0) / 1000) });
     P.done = true; P.active = false; stopTimers(); document.onkeydown = null;
@@ -625,47 +819,158 @@ async function submitPractice(auto) {
     showResult(r, P.data);
   } catch (e) { P.sending = false; if (b) { b.disabled = false; b.textContent = 'Kumpulkan'; } handleErr(e); }
 }
+
+/* ---------- IMLA' ROQMI: dengar → ketik → periksa per butir ---------- */
+function imlaPractice(data) {
+  const P = S.practice = { data, ans: {}, idx: 0, flat: data.groups[0].questions.map((q) => ({ ...q, gi: 0 })), t0: Date.now(), active: true, done: false, checked: {}, plays: {}, slow: false };
+  const u = data.groups[0].unit;
+  shell('imla', `<div class="crumb"><a href="#/imla">Imla' Roqmi</a> › ${esc(lvName('ar', data.level))} › Stage ${u.seq}</div>
+    <div class="row between"><div><div class="row mb8"><span class="chip dark">Imla' Roqmi · Stage ${u.seq}</span>${lvChip('ar', data.level)}</div>
+      <h1 class="mb0 ar" style="text-align:left;direction:rtl;display:inline-block">${esc(u.title)}</h1>${u.title_id ? `<div class="muted">${esc(u.title_id)}</div>` : ''}</div>
+      <div class="row"><a class="btn ghost sm" href="#/panduan/imla" target="_blank">📘 ${T("Panduan Imla'")}</a><button class="btn" id="btnSubmit">${T('Selesai & kumpulkan')}</button></div></div>
+    <div class="imla mt16"><aside class="col" id="imSide"></aside><section class="col" id="imMain"></section></div>`);
+  $('#btnSubmit').onclick = () => submitImla(false);
+  renderImla();
+  document.onkeydown = null;
+}
+function imlaSide() {
+  const P = S.practice; const u = P.data.groups[0].unit; const tot = P.flat.length;
+  const done = Object.keys(P.checked).length; const pts = Object.values(P.checked).reduce((s, x) => s + Number(x.pts || 0), 0); const mx = P.flat.reduce((s, x) => s + Number(x.points || 1), 0);
+  return `<div class="card"><h3>${T('Butir')}</h3><div class="imla-list">${P.flat.map((q, i) => { const c = P.checked[q.id]; return `<button class="${i === P.idx ? 'cur' : ''} ${c ? (c.ok ? 'ok' : 'chk') : hasAns(P.ans[q.id]) ? 'ans' : ''}" data-j="${i}">${i + 1}${c ? `<small>${Math.round((c.sim ?? (c.pts / c.max)) * 100)}%</small>` : ''}</button>`; }).join('')}</div>
+      <div class="mt16 row between"><small>${T('Diperiksa')}</small><b>${done} / ${tot}</b></div><div class="bar mt8"><i style="width:${Math.round(done * 100 / tot)}%"></i></div>
+      <div class="row between mt8"><small>${T('Poin sementara')}</small><b>${num(pts, 1)} / ${num(mx, 1)}</b></div></div>
+    ${u.guide ? `<div class="card soft"><b>📌 ${T('Fokus stage ini')}</b><p style="margin:6px 0 0;font-size:14px">${esc(u.guide)}</p></div>` : ''}
+    ${vocabHTML(u, 'ar')}
+    <details class="card soft"><summary><b>❓ ${T('Cara mengerjakan')}</b></summary><ol style="font-size:14px;padding-left:18px">
+      <li>${T('Pakai headset. Tekan ▶ Dengarkan utuh untuk mendengar seluruh kalimat.')}</li><li>${T('Tekan tombol potongan untuk mendengar bagian demi bagian sambil menulis.')}</li>
+      <li>${T('Ketik dengan huruf Arab. Harakat tidak wajib; hamzah, ta marbuthah, alif maqshurah, dan alif tanwin dinilai.')}</li>
+      <li>${T('Tekan Periksa. Jawaban pertama yang diperiksa adalah yang dinilai, lalu kamu bisa melihat koreksinya.')}</li></ol></details>`;
+}
+function renderImla() {
+  const P = S.practice; if (!P) return;
+  const q = P.flat[P.idx]; const n = P.flat.length; const c = P.checked[q.id]; const text = unveil(q.say);
+  const chunks = text.split('|').map((x) => x.trim()).filter(Boolean);
+  const lim = Number(P.data.imla_plays || 0); const pl = P.plays[q.id] || (P.plays[q.id] = { all: 0, ch: {} });
+  const left = (k) => (lim <= 0 || c) ? '∞' : Math.max(0, lim - (k == null ? pl.all : (pl.ch[k] || 0)));
+  const hasVoice = voicesFor('ar').length > 0; const audio = q.audio ? `${CFG.SB_URL}/storage/v1/object/public/${CFG.BUCKET}/${q.audio.split('/').map(encodeURIComponent).join('/')}` : null;
+  const showKb = localStorage.getItem('lab_kb_show') !== '0';
+  $('#imSide').innerHTML = imlaSide();
+  $('#imMain').innerHTML = `<div class="card imla-card">
+    <div class="row between"><b>${T('Butir')} ${P.idx + 1} <span class="muted">${T('dari')} ${n}</span></b><span class="chip gray">${num(q.points, q.points % 1 ? 1 : 0)} ${T('poin')}</span></div>
+    ${q.objective ? `<div class="qobj">🎯 <b>${T('Tujuan')}:</b> ${esc(q.objective)}</div>` : ''}
+    ${q.hint ? `<div class="qobj">🔎 <b>${T('Perhatikan')}:</b> ${esc(q.hint)}</div>` : ''}
+    <div class="imla-play">
+      <button class="btn lg" id="pAll" ${left() === 0 ? 'disabled' : ''}>▶ ${T('Dengarkan utuh')} <small>(${T('sisa')} ${left()})</small></button>
+      ${chunks.length > 1 ? `<div class="row chunks"><small class="muted">${T('Per potongan')}:</small>${chunks.map((_, k) => `<button class="btn ghost sm" data-ch="${k}" ${left(k) === 0 ? 'disabled' : ''}>${k + 1} <small>(${left(k)})</small></button>`).join('')}</div>` : ''}
+      <div class="row"><small class="muted">${T('Kecepatan')}:</small><button class="spd ${P.slow ? '' : 'on'}" data-slow="0">${T('Normal')}</button><button class="spd ${P.slow ? 'on' : ''}" data-slow="1">${T('Pelan')}</button><button class="btn ghost sm" id="pStop">■</button></div>
+      ${!hasVoice && !audio ? `<div class="chip warn" style="white-space:normal">${T('Peramban ini belum punya suara bahasa Arab. Buka dengan Microsoft Edge, atau minta ustadz membacakan butir ini.')}</div>` : ''}
+    </div>
+    <textarea class="inp ar imla-in" id="imBox" data-ar dir="rtl" lang="ar" rows="3" spellcheck="false" autocomplete="off" ${c ? 'readonly' : ''} placeholder="اُكْتُبْ مَا تَسْمَعُ…">${esc(c ? c.a : (P.ans[q.id] || ''))}</textarea>
+    ${c ? '' : kbBar(showKb)}
+    <div id="imRes">${c ? imlaResult(c) : ''}</div>
+    <div class="row between mt16"><button class="btn ghost" id="prv" ${P.idx === 0 ? 'disabled' : ''}>← ${T('Sebelumnya')}</button>
+      ${c ? '' : `<button class="btn ok" id="chk">✓ ${T('Periksa')}</button>`}
+      ${P.idx < n - 1 ? `<button class="btn ${c ? '' : 'ghost'}" id="nxt">${T('Berikutnya')} →</button>` : `<button class="btn ${c ? 'ok' : 'ghost'}" id="fin">${T('Selesai & kumpulkan')}</button>`}</div></div>`;
+  const rate = () => (P.slow ? 0.6 : Number(P.data.imla_rate || 0.85));
+  const play = (t, k) => {
+    if (left(k) === 0) return;
+    if (k == null) pl.all++; else pl.ch[k] = (pl.ch[k] || 0) + 1;
+    if (audio && k == null) { stopSpeak(); const a = new Audio(audio); a.playbackRate = P.slow ? 0.75 : 1; a.play().catch(() => toast(T('Audio tidak bisa diputar.'), 'bad')); }
+    else if (!speak(t, { lang: 'ar', rate: rate(), pause: 700 })) toast(T('Suara bahasa Arab tidak tersedia di peramban ini.'), 'bad');
+    const box = $('#imBox'); const val = box ? box.value : null; renderImla(); if (val != null && !c) { const b2 = $('#imBox'); b2.value = val; b2.focus(); }
+  };
+  $('#pAll').onclick = () => play(text, null);
+  $$('[data-ch]').forEach((b) => { b.onclick = () => play(chunks[Number(b.dataset.ch)], Number(b.dataset.ch)); });
+  $$('[data-slow]').forEach((b) => { b.onclick = () => { P.slow = b.dataset.slow === '1'; $$('[data-slow]').forEach((x) => x.classList.toggle('on', x === b)); }; });
+  $('#pStop').onclick = stopSpeak;
+  const box = $('#imBox');
+  if (!c) { box.addEventListener('input', () => { P.ans[q.id] = box.value; }); bindArabicInput($('#imMain'), () => { P.ans[q.id] = $('#imBox').value; renderImla(); }); box.focus(); }
+  $$('.imla-list button').forEach((b) => { b.onclick = () => { P.idx = Number(b.dataset.j); renderImla(); }; });
+  const prv = $('#prv'); if (prv) prv.onclick = () => { P.idx--; renderImla(); };
+  const nxt = $('#nxt'); if (nxt) nxt.onclick = () => { P.idx++; renderImla(); };
+  const fin = $('#fin'); if (fin) fin.onclick = () => submitImla(false);
+  const chk = $('#chk'); if (chk) chk.onclick = async () => {
+    const v = box.value.trim(); if (!v) return toast(T('Tulis dulu apa yang kamu dengar.'), 'bad');
+    chk.disabled = true;
+    try { const r = await rpc('lab_check_item', { p_token: S.token, p_attempt: P.data.attempt_id, p_question: q.id, p_answer: v }); P.checked[q.id] = r; P.ans[q.id] = r.a; if (r.ok) toast(T('Sempurna!'), 'ok'); renderImla(); }
+    catch (e) { chk.disabled = false; handleErr(e); }
+  };
+}
+function imlaResult(c) {
+  const pct = Math.round((c.sim ?? 0) * 100);
+  return `<div class="imla-res ${c.ok ? 'ok' : ''}"><div class="row between"><b>${c.ok ? '✅' : '📝'} ${esc(c.fb || '')}</b><span class="chip ${c.ok ? 'ok' : pct >= 80 ? 'warn' : 'bad'}">${pct}% · ${num(c.pts, 1)}/${num(c.max, 1)} ${T('poin')}</span></div>
+    <div class="dlabel">${T('Tulisanmu (merah = salah, kuning = kurang, coret = lebih)')}</div><div class="diff ar" dir="rtl">${diffHTML(c.a, c.model)}</div>
+    <div class="dlabel">${T('Seharusnya')}</div><div class="model ar" dir="rtl">${esc(c.model || '')}</div>${c.note ? `<div class="expl">💡 ${esc(c.note)}</div>` : ''}</div>`;
+}
+async function submitImla(auto) {
+  const P = S.practice; if (!P || P.done || P.sending) return;
+  const left = P.flat.filter((x) => !P.checked[x.id]).length;
+  if (!auto && left > 0 && !(await confirmBox(`${left} ${T('butir belum diperiksa. Butir itu dinilai dari tulisan yang ada saat dikumpulkan. Kumpulkan sekarang?')}`, 'Kumpulkan'))) return;
+  P.sending = true; stopSpeak();
+  try {
+    const r = await rpc('lab_submit', { p_token: S.token, p_attempt: P.data.attempt_id, p_answers: P.ans, p_duration: Math.round((Date.now() - P.t0) / 1000) });
+    P.done = true; P.active = false; S.me = null; loadMe(true).catch(() => {});
+    showResult(r, P.data);
+  } catch (e) { P.sending = false; handleErr(e); }
+}
+
+/* ---------- hasil & pembahasan ---------- */
 function reviewHTML(review, lang, units = {}) {
   const ar = lang === 'ar'; const keys = ar ? ['أ', 'ب', 'ج', 'د', 'هـ'] : ['A', 'B', 'C', 'D', 'E'];
   return review.map((q, i) => {
-    const ok = q.chosen === q.correct;
-    return `<div class="review-item ${ok ? 'ok' : 'no'}"><div class="row between"><b>Soal ${i + 1} ${ok ? '<span class="chip ok">Benar</span>' : q.chosen == null ? '<span class="chip warn">Tidak dijawab</span>' : '<span class="chip bad">Salah</span>'}</b><small class="muted">${units[q.unit_id] ? esc(units[q.unit_id]) + ' · ' : ''}${SKILL[q.skill] || ''}</small></div>
-      <div class="qprompt ${ar ? 'ar' : ''}" style="font-size:${ar ? 21 : 16}px;margin:8px 0 12px">${esc(q.prompt)}</div>
-      <div class="opts">${q.options.map((o, j) => `<div class="opt ${ar ? 'ar' : ''} ${j === q.correct ? 'right' : (j === q.chosen ? 'wrong' : '')}" style="cursor:default"><span class="k">${keys[j]}</span><span>${esc(o)}</span></div>`).join('')}</div>
+    const typed = q.qtype && q.qtype !== 'mcq'; const empty = typed ? !hasAns(q.answer) : q.chosen == null;
+    const st = q.ok ? '<span class="chip ok">Benar</span>' : empty ? '<span class="chip warn">Tidak dijawab</span>' : Number(q.pts) > 0 ? `<span class="chip warn">${T('Sebagian')}</span>` : '<span class="chip bad">Salah</span>';
+    const body = q.qtype === 'imla'
+      ? `<div class="dlabel">${T('Tulisanmu')}</div><div class="diff ar" dir="rtl">${diffHTML(q.answer, q.model_answer)}</div><div class="dlabel">${T('Seharusnya')}</div><div class="model ar" dir="rtl">${esc(q.model_answer || '')}</div>`
+      : typed ? `<div class="dlabel">${T('Jawabanmu')}</div><div class="yours ${ar ? 'ar' : ''}" dir="${ar ? 'rtl' : 'ltr'}">${hasAns(q.answer) ? esc(q.answer) : '–'}</div>
+          ${q.fb ? `<div class="fb">🗒️ ${esc(q.fb)}</div>` : ''}
+          ${q.model_answer ? `<div class="dlabel">✨ ${T('Penyempurnaan (contoh jawaban yang baik)')}</div><div class="model ${ar ? 'ar' : ''}" dir="${ar ? 'rtl' : 'ltr'}">${esc(q.model_answer)}</div>` : ''}`
+        : `<div class="opts">${(q.options || []).map((o, j) => `<div class="opt ${ar ? 'ar' : ''} ${j === q.correct ? 'right' : (j === q.chosen ? 'wrong' : '')}" style="cursor:default"><span class="k">${keys[j]}</span><span>${esc(o)}</span></div>`).join('')}</div>`;
+    return `<div class="review-item ${q.ok ? 'ok' : 'no'}"><div class="row between"><b>Soal ${i + 1} ${st}</b><small class="muted">${units[q.unit_id] ? esc(units[q.unit_id]) + ' · ' : ''}${esc(skillName(q.skill, lang))} · ${esc(qtypeName(q.qtype || 'mcq', lang))} · ${num(q.pts, 1)}/${num(q.max, 1)} ${T('poin')}</small></div>
+      ${q.qtype === 'imla' ? '' : `<div class="qprompt ${ar ? 'ar' : ''}" style="font-size:${ar ? 21 : 16}px;margin:8px 0 12px">${esc(q.prompt)}</div>`}
+      ${q.objective ? `<small class="muted">🎯 ${esc(q.objective)}</small>` : ''}
+      ${body}
+      ${q.tchr ? `<div class="tchr">📝 <b>${T('Catatan ustadz/ustadzah')}:</b> ${esc(q.tchr)}</div>` : ''}
       ${q.explanation ? `<div class="expl">💡 ${esc(q.explanation)}</div>` : ''}</div>`;
   }).join('');
 }
 function showResult(r, data) {
-  const lang = r.lang; const pct = Math.max(0, Math.min(100, Number(r.score) || 0));
+  const lang = r.lang; const pct = Math.max(0, Math.min(100, Number(r.score) || 0)); const imla = r.track === 'imla';
   const C = 2 * Math.PI * 62;
-  const units = {}; (data?.groups || []).forEach((g) => { units[g.unit.id] = `Unit ${g.unit.seq}`; });
+  const units = {}; (data?.groups || []).forEach((g) => { units[g.unit.id] = `Stage ${g.unit.seq}`; });
   const newB = (r.badges || []).map((c) => BADGES.find((b) => b.code === c)).filter(Boolean);
-  const unitSeq = data?.kind === 'unit' ? data.groups[0].unit.seq : null;
-  shell('learn', `<section class="hero">${WAVE}<div class="result-hero" style="position:relative">
+  const u0 = data?.groups?.[0]?.unit;
+  shell(imla ? 'imla' : 'learn', `<section class="hero">${WAVE}<div class="result-hero" style="position:relative">
       <div class="ring"><svg width="150" height="150"><circle cx="75" cy="75" r="62" stroke="rgba(255,255,255,.2)" stroke-width="12" fill="none"/><circle cx="75" cy="75" r="62" stroke="#fff" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct / 100)}"/></svg><div class="v"><div><b>${num(r.score)}</b><small>nilai</small></div></div></div>
-      <div><div class="row mb8"><span class="chip white" style="background:rgba(255,255,255,.16);color:#fff">${KIND[r.kind]}</span>${r.passed ? '<span class="chip ok">Lulus KKM ✓</span>' : `<span class="chip warn">Belum mencapai ${r.pass_score}</span>`}</div>
+      <div><div class="row mb8"><span class="chip white" style="background:rgba(255,255,255,.16);color:#fff">${imla ? "Imla' Roqmi" : KIND[r.kind]}</span>${r.passed ? '<span class="chip ok">Lulus KKM ✓</span>' : `<span class="chip warn">Belum mencapai ${r.pass_score}</span>`}</div>
         <h1 class="mb0">${r.score >= 90 ? 'Mumtaz! Luar biasa!' : r.score >= 75 ? 'Jayyid jiddan! Bagus sekali!' : r.score >= 60 ? 'Jayyid, terus berlatih!' : 'Jangan menyerah, coba lagi!'}</h1>
         <div class="mt8">${starsHTML(r.stars, true)}</div>
-        <div class="row mt8" style="gap:26px"><div class="stat"><b>${r.correct}/${r.total}</b><span>Jawaban benar</span></div><div class="stat"><b>+${num(r.xp)}</b><span>XP didapat</span></div><div class="stat"><b>${num(r.streak)}🔥</b><span>Pekan beruntun</span></div></div>
+        <div class="row mt8" style="gap:26px"><div class="stat"><b>${num(r.points, 1)}/${num(r.max_points, 1)}</b><span>${T('Poin')}</span></div><div class="stat"><b>${r.correct}/${r.total}</b><span>${T('Tepat penuh')}</span></div><div class="stat"><b>+${num(r.xp)}</b><span>XP didapat</span></div><div class="stat"><b>${num(r.streak)}🔥</b><span>Pekan beruntun</span></div></div>
       </div></div></section>
-    ${r.level_up ? `<div class="levelup mt16"><div class="ic">🚀</div><div><b>Selamat! Level ${esc(lvName(lang, r.new_level))} sekarang terbuka.</b><br>Kamu lulus ujian ${esc(lvName(lang, r.level))}. Level baru bisa dibuka di peta belajar.</div></div>` : ''}
+    ${(r.unlocked_new || []).length ? `<div class="levelup mt16"><div class="ic">🔓</div><div><b>${T('Stage baru terbuka!')}</b><br>${r.unlocked_new.map((x) => `${esc(lvName(lang, x.level))} · Stage ${x.seq}: <span class="${lang === 'ar' ? 'ar-inline' : ''}">${esc(x.title)}</span>`).join('<br>')}</div></div>` : ''}
+    ${!r.passed ? `<div class="card soft mt16">${T('Stage dianggap lulus bila nilainya')} ≥ ${r.pass_score}. ${T('Ulangi stage ini untuk membuka stage berikutnya.')}</div>` : ''}
+    ${r.needs_review ? `<div class="card soft mt16">📝 ${T('Jawaban esaimu sudah dinilai otomatis dan akan dikoreksi ustadz/ustadzah. Nilai bisa berubah setelah dikoreksi.')}</div>` : ''}
     ${newB.length ? `<div class="card mt16"><h3>Lencana baru</h3><div class="badges">${newB.map((b) => `<div class="bdg on"><div class="ic">${b.ic}</div><b>${b.name}</b><small class="muted">${b.desc}</small></div>`).join('')}</div></div>` : ''}
-    <div class="row mt16">${data?.kind === 'unit' ? `<a class="btn" href="#/unit/${data.groups[0].unit.id}" id="again">Ulangi unit ini</a><button class="btn soft" id="nextU">Unit berikutnya →</button>` : `<a class="btn" href="javascript:void(0)" id="again2">Coba lagi</a>`}<a class="btn ghost" href="#/learn/${lang}">Kembali ke peta</a></div>
+    <div class="row mt16">${data?.kind === 'unit' ? `<a class="btn" href="#/unit/${u0.id}" id="again">${T('Ulangi stage ini')}</a><button class="btn soft" id="nextU">${T('Stage berikutnya')} →</button>` : `<a class="btn" href="javascript:void(0)" id="again2">Coba lagi</a>`}<a class="btn ghost" href="${mapHref(r.track, lang)}">Kembali ke peta</a></div>
+    ${r.transcript ? `<div class="card mt16"><div class="card-h"><h3>📄 ${T('Teks simakan')}</h3><button class="btn ghost sm" id="sayAgain">🔊 ${T('Dengar lagi')}</button></div><div class="transcript ${lang === 'ar' ? 'ar' : ''}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">${esc(r.transcript).replace(/\n/g, '<br>')}</div></div>` : ''}
     <h2 class="mt24">Pembahasan</h2><div class="col">${reviewHTML(r.review || [], lang, units)}</div>`);
-  if (r.stars === 3 || r.level_up) confetti();
+  if (r.stars === 3 || (r.unlocked_new || []).length) confetti();
+  const sa = $('#sayAgain'); if (sa) sa.onclick = () => { if (!speak(r.transcript, { lang })) toast(T('Suara bahasa ini tidak tersedia di peramban.'), 'bad'); };
   const ag = $('#again'); if (ag) ag.onclick = (e) => { e.preventDefault(); render(); };
   const ag2 = $('#again2'); if (ag2) ag2.onclick = () => render();
   const nx = $('#nextU');
   if (nx) nx.onclick = async () => {
     try {
-      const map = await rpc('lab_course_map', { p_token: S.token, p_lang: lang });
-      const L = map.levels.find((l) => l.level === r.level); const nu = L && L.units.find((u) => u.seq === unitSeq + 1);
-      if (nu) go(`/unit/${nu.id}`); else go(`/learn/${lang}`);
+      const map = await rpc('lab_course_map', { p_token: S.token, p_lang: lang, p_track: r.track });
+      const all = map.levels.flatMap((l) => l.units); const i = all.findIndex((x) => x.id === u0.id);
+      const nu = all.slice(i + 1).find((x) => x.open) || all.find((x) => x.open && !x.passed);
+      if (nu) go(`/unit/${nu.id}`); else go(mapHref(r.track, lang).slice(1));
     } catch (e) { handleErr(e); }
   };
 }
 
 /* ---------- RIWAYAT ---------- */
+const trackLabel = (r) => r.track === 'imla' ? "Imla' Roqmi" : `${LANG[r.lang].skill} ${r.lang === 'ar' ? 'Arab' : 'Inggris'}`;
 route(/^\/history$/, async () => {
   if (!needStudent()) return;
   shell('history', spinner());
@@ -673,15 +978,15 @@ route(/^\/history$/, async () => {
   shell('history', '');
   let f = 'all';
   const draw = () => {
-    const list = rows.filter((r) => f === 'all' || r.lang === f);
+    const list = rows.filter((r) => f === 'all' || (f === 'imla' ? r.track === 'imla' : r.track !== 'imla' && r.lang === f));
     const avg = list.length ? list.reduce((s, r) => s + Number(r.score), 0) / list.length : null;
     $('#hist').innerHTML = `<div class="grid g4 mb16"><div class="kpi"><div class="lbl">Total pengerjaan</div><div class="val">${list.length}</div></div><div class="kpi"><div class="lbl">Rata-rata nilai</div><div class="val">${num(avg, 1)}</div></div><div class="kpi"><div class="lbl">Nilai tertinggi</div><div class="val">${num(Math.max(0, ...list.map((r) => Number(r.score))))}</div></div><div class="kpi"><div class="lbl">XP dari latihan</div><div class="val">${num(list.reduce((s, r) => s + (r.xp_earned || 0), 0))}</div></div></div>
-      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Waktu</th><th>Jenis</th><th>Bahasa · Level</th><th>Materi</th><th class="num">Benar</th><th class="num">Nilai</th><th>Bintang</th><th class="num">Durasi</th></tr></thead><tbody>
-      ${list.length ? list.map((r) => `<tr class="click" data-id="${r.id}"><td>${fmtDT(r.submitted_at)}</td><td>${KIND[r.kind]}</td><td>${LANG[r.lang].name} · ${esc(lvName(r.lang, r.level))}</td><td class="${r.lang === 'ar' && r.kind === 'unit' ? 'ar-inline' : ''}">${esc(r.kind === 'unit' ? `${r.seq}. ${r.title}` : r.kind === 'quiz' ? `Unit ${(r.block - 1) * 4 + 1}–${r.block * 4}` : 'Semua unit')}</td><td class="num">${r.correct_count}/${r.total}</td><td class="num"><b>${num(r.score)}</b></td><td>${starsHTML(r.stars)}</td><td class="num">${fmtDur(r.duration_sec)}</td></tr>`).join('') : '<tr><td colspan="8" class="empty">Belum ada riwayat.</td></tr>'}
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Waktu</th><th>Jalur</th><th>Level</th><th>Materi</th><th class="num">Poin</th><th class="num">Nilai</th><th>Bintang</th><th class="num">Durasi</th></tr></thead><tbody>
+      ${list.length ? list.map((r) => `<tr class="click" data-id="${r.id}"><td>${fmtDT(r.submitted_at)}</td><td>${esc(trackLabel(r))}</td><td>${lvChip(r.lang, r.level)}</td><td class="${r.lang === 'ar' && r.kind === 'unit' ? 'ar-inline' : ''}">${esc(r.kind === 'unit' ? `Stage ${r.seq} · ${r.title}` : KIND[r.kind])}${r.needs_review ? ' <span class="chip warn">📝</span>' : ''}</td><td class="num">${num(r.points, 1)}/${num(r.max_points, 1)}</td><td class="num"><b>${num(r.score)}</b></td><td>${starsHTML(r.stars)}</td><td class="num">${fmtDur(r.duration_sec)}</td></tr>`).join('') : '<tr><td colspan="8" class="empty">Belum ada riwayat.</td></tr>'}
       </tbody></table></div>`;
     $$('tr.click').forEach((tr) => { tr.onclick = () => go(`/review/${tr.dataset.id}`); });
   };
-  $('.page').innerHTML = `<div class="row between mb16"><div><h1 class="mb0">Riwayat & nilai</h1><p class="muted mb0">Semua latihan, kuis, dan ujian yang pernah kamu kerjakan.</p></div><div class="lang-tabs"><button data-f="all" class="on">Semua</button><button data-f="ar">Arab</button><button data-f="en">Inggris</button></div></div><div id="hist"></div>`;
+  $('.page').innerHTML = `<div class="row between mb16"><div><h1 class="mb0">Riwayat & nilai</h1><p class="muted mb0">${T("Semua latihan istima', imla', dan ujian yang pernah kamu kerjakan.")}</p></div><div class="lang-tabs"><button data-f="all" class="on">Semua</button><button data-f="ar">Istima' Arab</button><button data-f="imla">Imla'</button><button data-f="en">Inggris</button></div></div><div id="hist"></div>`;
   $$('[data-f]').forEach((b) => { b.onclick = () => { f = b.dataset.f; $$('[data-f]').forEach((x) => x.classList.toggle('on', x === b)); draw(); }; });
   draw();
 });
@@ -690,10 +995,12 @@ route(/^\/review\/([0-9a-f-]+)$/, async (id) => {
   shell('history', spinner());
   const [, r] = await Promise.all([loadMe(), rpc('lab_attempt_review', { p_token: S.token, p_attempt: id })]);
   shell('history', `<div class="crumb"><a href="#/history">Riwayat</a> › Pembahasan</div>
-    <div class="card"><div class="row between"><div><div class="row mb8"><span class="chip dark">${KIND[r.kind]}</span>${lvChip(r.lang, r.level)}<span class="chip gray">${LANG[r.lang].name}</span></div><h2 class="mb0 ${r.lang === 'ar' && r.unit ? 'ar-inline' : ''}">${esc(r.unit ? `Unit ${r.unit.seq}: ${r.unit.title}` : r.kind === 'quiz' ? `Kuis gabungan ${r.block}` : 'Ujian kenaikan level')}</h2><small>${fmtDT(r.submitted_at)}</small></div>
-      <div class="row" style="gap:24px"><div class="stat"><b>${num(r.score)}</b><span>Nilai</span></div><div class="stat"><b>${r.correct}/${r.total}</b><span>Benar</span></div><div>${starsHTML(r.stars)}</div></div></div>
-      ${r.unit ? `<div class="mt16"><a class="btn" href="#/unit/${r.unit.id}">Kerjakan lagi</a></div>` : ''}</div>
+    <div class="card"><div class="row between"><div><div class="row mb8"><span class="chip dark">${r.track === 'imla' ? "Imla' Roqmi" : KIND[r.kind]}</span>${lvChip(r.lang, r.level)}<span class="chip gray">${LANG[r.lang].name}</span></div><h2 class="mb0 ${r.lang === 'ar' && r.unit ? 'ar-inline' : ''}">${esc(r.unit ? `Stage ${r.unit.seq}: ${r.unit.title}` : `${T('Ujian')} ${lvName(r.lang, r.level)}`)}</h2><small>${fmtDT(r.submitted_at)}${r.reviewed_at ? ` · ${T('dikoreksi')} ${fmtDT(r.reviewed_at)}` : r.needs_review ? ` · ${T('menunggu koreksi ustadz')}` : ''}</small></div>
+      <div class="row" style="gap:24px"><div class="stat"><b>${num(r.score)}</b><span>Nilai</span></div><div class="stat"><b>${num(r.points, 1)}/${num(r.max_points, 1)}</b><span>${T('Poin')}</span></div><div>${starsHTML(r.stars)}</div></div></div>
+      ${r.unit ? `<div class="mt16"><a class="btn" href="#/unit/${r.unit.id}">${T('Kerjakan lagi')}</a></div>` : ''}</div>
+    ${r.transcript ? `<div class="card mt16"><div class="card-h"><h3>📄 ${T('Teks simakan')}</h3><button class="btn ghost sm" id="sayAgain">🔊 ${T('Dengar lagi')}</button></div><div class="transcript ${r.lang === 'ar' ? 'ar' : ''}" dir="${r.lang === 'ar' ? 'rtl' : 'ltr'}">${esc(r.transcript).replace(/\n/g, '<br>')}</div></div>` : ''}
     <h2 class="mt24">Pembahasan</h2><div class="col">${reviewHTML(r.review || [], r.lang)}</div>`);
+  const sa = $('#sayAgain'); if (sa) sa.onclick = () => speak(r.transcript, { lang: r.lang });
 });
 
 /* ---------- PERINGKAT ---------- */
@@ -721,16 +1028,68 @@ route(/^\/profile$/, async () => {
   shell('profile', spinner());
   const me = await loadMe(true);
   const earned = new Map((me.badges || []).map((b) => [b.code, b.earned_at]));
-  const lvRow = (lang) => [1, 2, 3].map((l) => `<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line2)"><span>${lvChip(lang, l)} <span class="ar-inline" style="color:var(--muted)">${LV[lang][l].ar}</span></span><span>${l <= me.unlocked[lang] ? '<span class="chip ok">Terbuka</span>' : '<span class="chip gray">🔒 Terkunci</span>'}</span></div>`).join('');
+  const P = me.progress || {};
+  const lvRow = (key, lang) => { const pr = P[key] || {}; return (pr.levels || []).map((l) => `<div class="row between" style="padding:7px 0;border-bottom:1px solid var(--line2)"><span>${lvChip(lang, l.level)} <span class="ar-inline" style="color:var(--muted)">${LV6[l.level].ar}</span></span><span>${l.complete ? '<span class="chip ok">Tuntas ✓</span>' : l.open ? `<span class="chip">${l.passed}/${l.n} stage</span>` : '<span class="chip gray">🔒</span>'}</span></div>`).join('') || '<div class="empty">–</div>'; };
   shell('profile', `<div class="grid g3">
     <div class="card" style="grid-column:span 1"><div class="col" style="align-items:center;text-align:center"><div class="avatar lg">${esc(initials(me.full_name))}</div><h2 class="mb0">${esc(me.full_name)}</h2><div class="muted">${esc(whoLabel(me))}</div>
       <div class="w100 mt8" style="text-align:left"><div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line2)"><small>${me.kind === 'umum' ? T('Nama pengguna') : me.kind === 'guru' ? T('Bagian') : T('Nomor stambuk')}</small><b style="text-align:right">${esc(idLabel(me))}</b></div><div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line2)"><small>Asal</small><b>${esc(me.origin || '–')}</b></div><div class="row between" style="padding:8px 0"><small>Gelombang</small><b>${(me.waves || []).map((w) => esc(w.name)).join(', ') || '–'}</b></div></div>
       <button class="btn ghost w100" id="out2">Keluar dari akun</button></div></div>
-    <div class="card"><h3>Level Bahasa Arab</h3>${lvRow('ar')}<h3 class="mt16">Level Bahasa Inggris</h3>${lvRow('en')}</div>
-    <div class="card"><h3>Statistik</h3><div class="grid g2"><div class="stat"><b>${num(me.xp)}</b><span>Total XP</span></div><div class="stat"><b>${num(me.stars)}</b><span>Bintang</span></div><div class="stat"><b>${num(me.stats.units_done)}</b><span>Unit selesai</span></div><div class="stat"><b>${num(me.stats.avg, 1)}</b><span>Rata-rata nilai</span></div><div class="stat"><b>${num(me.stats.attempts)}</b><span>Total pengerjaan</span></div><div class="stat"><b>#${num(me.rank_kelas)}</b><span>dari ${num(me.kelas_size)} di kelas</span></div></div></div>
+    <div class="card"><h3>Istima' Arab</h3>${lvRow('ar', 'ar')}<h3 class="mt16">Imla' Roqmi</h3>${lvRow('imla', 'ar')}<h3 class="mt16">Listening Inggris</h3>${lvRow('en', 'en')}</div>
+    <div class="card"><h3>Statistik</h3><div class="grid g2"><div class="stat"><b>${num(me.xp)}</b><span>Total XP</span></div><div class="stat"><b>${num(me.stars)}</b><span>Bintang</span></div><div class="stat"><b>${num(me.stats.units_done)}</b><span>Stage istima'</span></div><div class="stat"><b>${num(me.stats.imla_done)}</b><span>Stage imla'</span></div><div class="stat"><b>${num(me.stats.avg, 1)}</b><span>Rata-rata nilai</span></div><div class="stat"><b>${num(me.stats.attempts)}</b><span>Total pengerjaan</span></div><div class="stat"><b>#${num(me.rank_kelas)}</b><span>dari ${num(me.kelas_size)} di kelas</span></div></div></div>
   </div>
   <div class="card mt24"><div class="card-h"><h3>Koleksi lencana</h3><small>${earned.size} dari ${BADGES.length}</small></div><div class="badges">${BADGES.map((b) => `<div class="bdg ${earned.has(b.code) ? 'on' : 'off'}"><div class="ic">${b.ic}</div><b>${b.name}</b><small class="muted">${b.desc}</small>${earned.has(b.code) ? `<br><small class="muted">${fmtD(earned.get(b.code))}</small>` : ''}</div>`).join('')}</div></div>`);
   $('#out2').onclick = logoutStudent;
+});
+
+/* ---------- PANDUAN (cara menjawab, buka-kunci, keyboard Arab, Imla') ---------- */
+route(/^\/panduan(?:\/(istima|imla|keyboard))?$/, async (tab = 'istima') => {
+  if (!needStudent()) return;
+  tab = tab || 'istima';
+  await loadMe();
+  const ex = (t, ar, how, eg) => `<div class="howq"><div class="row"><span class="chip">${t}</span><span class="ar-inline muted">${ar}</span></div><p>${how}</p>${eg ? `<div class="eg">${eg}</div>` : ''}</div>`;
+  const ISTIMA = `<div class="card"><h2>🎧 ${T("Langkah mengerjakan stage Istima'")}</h2><ol class="steps">
+      <li><b>${T('Baca mufradat, ungkapan, dan asalib')}</b> ${T('di bawah pemutar sebelum menyimak.')}</li>
+      <li><b>${T('Pakai headset, lalu putar video/audio sampai selesai.')}</b> ${T('Soal baru terbuka setelah materi diputar. Boleh diulang dan diperlambat (0,75×).')}</li>
+      <li><b>${T('Baca tujuan & petunjuk di setiap soal.')}</b> ${T('Tekan 💡 Petunjuk cara menjawab bila ragu.')}</li>
+      <li><b>${T('Kerjakan semua jenis soal')}</b> ${T('(pilihan ganda, isian, tarkib, kalimat serupa, esai), lalu tekan Kumpulkan.')}</li>
+      <li><b>${T('Pelajari pembahasan.')}</b> ${T('Bandingkan jawabanmu dengan penyempurnaan (contoh jawaban yang baik).')}</li></ol></div>
+    <div class="card mt16"><h2>📝 ${T('Jenis soal & cara menjawab')}</h2>
+      ${ex('Pilihan ganda', 'الِاخْتِيَارُ مِنْ مُتَعَدِّدٍ', T('Klik satu jawaban atau tekan angka 1–4. Aspek yang diuji: gagasan utama, detail, kosakata, makna tersirat, angka & waktu.'))}
+      ${ex('Isian singkat', 'أَكْمِلْ', T('Ketik 1–4 kata yang kamu dengar. Ejaan dinilai, harakat tidak wajib.'), '<span class="ar-inline">أَنَا مِنْ ………… ← سُورَابَايَا</span>')}
+      ${ex('Susun tarkib', 'رَكِّبْ', T('Gabungkan kata yang diminta menjadi tarkib (idhafi, washfi/na’at-man’ut, jar-majrur) atau kalimat pendek yang benar.'), '<span class="ar-inline">كِتَاب + الطَّالِب ← كِتَابُ الطَّالِبِ</span>')}
+      ${ex('Buat kalimat serupa', 'حَاكِ الْجُمْلَةَ', T('Tulis kalimat BARU dengan pola yang sama. Ganti pelaku, tempat, atau bendanya. Menyalin contoh mendapat nilai 0.'), '<span class="ar-inline">ذَهَبَ أَحْمَدُ إِلَى الْمَسْجِدِ ← ذَهَبَتْ فَاطِمَةُ إِلَى السُّوقِ</span>')}
+      ${ex('Jawaban esai', 'أَجِبْ', T('Jawab 1–3 kalimat lengkap memakai kata kunci dari simakan. Nilai otomatis dihitung dari gagasan pokok, lalu bisa dikoreksi ustadz/ustadzah.'))}</div>
+    <div class="card mt16"><h2>⭐ ${T('Penilaian')}</h2><ul class="steps">
+      <li>${T('Setiap soal punya poin. Nilai = poin yang didapat ÷ poin maksimal × 100.')}</li>
+      <li>${T('Stage lulus bila nilainya')} ≥ ${S.info?.pass_score ?? 75} (KKM). ${T('Bintang: ★ ≥ 60, ★★ ≥ 75, ★★★ ≥ 90.')}</li>
+      <li>${T('Jawaban ketik yang hampir benar (salah ejaan sedikit) mendapat setengah poin.')}</li>
+      <li>${T('Kesempatan melihat arti soal')}: ${S.info?.translate_quota ?? 4} ${T('kali per stage.')}</li></ul></div>
+    ${rulesHTML().replace('<details', '<details open')}`;
+  const IMLA = `<div class="card"><h2>✍️ ${T("Apa itu Imla' Roqmi?")}</h2><p>${T("Imla' Roqmi adalah latihan dikte digital: kamu mendengar kata atau kalimat bahasa Arab, lalu menuliskannya dengan keyboard. Latihan ini menyambungkan istima' (menyimak) dengan kitabah (menulis) dan melatih mengetik huruf Arab dengan benar.")}</p>
+      <ol class="steps"><li><b>▶ ${T('Dengarkan utuh')}</b> — ${T('dengar seluruh kalimat dulu tanpa menulis.')}</li><li><b>${T('Per potongan')}</b> — ${T('dengar bagian demi bagian sambil menulis.')}</li>
+      <li><b>${T('Dengarkan utuh lagi')}</b> — ${T('periksa tulisanmu.')}</li><li><b>✓ ${T('Periksa')}</b> — ${T('jawaban pertama yang diperiksa dikunci dan dinilai. Huruf yang salah ditandai merah, yang kurang kuning, yang lebih dicoret.')}</li></ol>
+      <p class="muted">${T('Jatah putar per butir')}: ${S.info?.imla_plays || '∞'}× ${T('utuh dan')} ${S.info?.imla_plays || '∞'}× ${T('per potongan. Setelah diperiksa, boleh diputar sepuasnya.')}</p></div>
+    <div class="card mt16"><h2>📏 ${T('Yang dinilai')}</h2><ul class="steps">
+      <li>${T('Harakat tidak wajib ditulis. Tanda baca tidak dinilai.')}</li>
+      <li>${T('Yang dinilai: bentuk hamzah (أ إ ؤ ئ ء), ta marbuthah (ة) dan ha (ه), alif maqshurah (ى) dan ya (ي), alif tanwin (ـًا), alif lam, dan spasi antarkata.')}</li>
+      <li>${T('Nilai butir = kemiripan tulisanmu dengan teks asli (per huruf).')}</li></ul></div>
+    <div class="card mt16"><h2>🪜 ${T('Urutan materi')}</h2><ul class="steps">
+      <li><b>Mubtadi' 1</b> — ${T('huruf yang mirip bunyinya, mad (panjang), alif lam qamariyah & syamsiyah, kata-kata pendek.')}</li>
+      <li><b>Mubtadi' 2</b> — ${T('ta marbuthah, tanwin, hamzah di awal kata, kalimat pendek tentang kelas, keluarga, dan pondok.')}</li>
+      <li><b>Mutawassith 1–2</b> — ${T('hamzah di tengah & akhir kata, alif maqshurah, alif fariqah, huruf yang ditulis tapi tidak dibaca, kalimat sedang.')}</li>
+      <li><b>Mutaqaddim 1–2</b> — ${T('paragraf pendek, mahfuzhat & hikmah, kalimat berita.')}</li></ul></div>`;
+  const KEYS = `<div class="card"><h2>⌨️ ${T('Mengetik huruf Arab')}</h2><ul class="steps">
+      <li>${T('Centang "Ketik huruf Arab otomatis": tombol keyboard langsung menjadi huruf Arab sesuai stiker keyboard lab (tata letak Arabic 101). Tidak perlu Alt+Shift.')}</li>
+      <li>${T('Tekan Shift untuk harakat: Shift+Q = fathah, Shift+E = dhammah, Shift+A = kasrah, Shift+X = sukun, Shift+` = syaddah, Shift+W/R/S = tanwin.')}</li>
+      <li>${T('Hamzah: H = ا, Shift+H = أ, Shift+Y = إ, Shift+N = آ, X = ء, Z = ئ, C = ؤ. Lam-alif: B = لا.')}</li>
+      <li>${T('M = ة (ta marbuthah), N = ى (alif maqshurah), D = ي. Shift+K = koma Arab (،), Shift+/ = tanda tanya (؟).')}</li>
+      <li>${T('Tidak ada keyboard fisik? Klik tombol di keyboard layar.')}</li></ul>
+      <p class="muted">${T('Coba ketik di sini:')}</p><textarea class="inp ar" id="kbTry" data-ar dir="rtl" rows="2" placeholder="بِسْمِ اللهِ"></textarea>${kbdHTML(false)}</div>`;
+  shell('guide', `<div class="row between mb16"><div><h1 class="mb0">📘 ${T('Panduan')}</h1><p class="muted mb0">${T("Cara mengerjakan Istima', Imla' Roqmi, dan mengetik huruf Arab.")}</p></div>
+    <div class="lang-tabs"><button data-g="istima" class="${tab === 'istima' ? 'on' : ''}">Istima'</button><button data-g="imla" class="${tab === 'imla' ? 'on' : ''}">Imla' Roqmi</button><button data-g="keyboard" class="${tab === 'keyboard' ? 'on' : ''}">Keyboard Arab</button></div></div>
+    <div id="gbody">${tab === 'imla' ? IMLA : tab === 'keyboard' ? KEYS : ISTIMA}</div>`);
+  $$('[data-g]').forEach((b) => { b.onclick = () => go(`/panduan/${b.dataset.g}`); });
+  if (tab === 'keyboard') bindArabicInput($('#gbody'));
 });
 
 /* ---------- start ---------- */
