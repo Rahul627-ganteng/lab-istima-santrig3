@@ -424,3 +424,7 @@ html[dir=rtl] .kbd,html[dir=rtl] .imla-play{direction:ltr}
 .imla aside .vocab{grid-template-columns:1fr}
 .nav{gap:2px}.nav a{padding:8px 11px;font-size:14px;white-space:nowrap}
 @media (min-width:861px){.nav{flex-wrap:nowrap}}
+/* Digital Dictation (Inggris) */
+textarea.imla-in.en{font-family:var(--font);font-size:21px;line-height:1.6;direction:ltr;text-align:left;letter-spacing:.2px}
+.diff.en,.model.en{font-size:19px;line-height:1.7;letter-spacing:.3px}
+.bad-t{color:var(--bad)}
