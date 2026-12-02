@@ -416,8 +416,8 @@ function qEditHTML(q, i, ar, track) {
         : t === 'essay' ? `<div class="grid g3"><label class="f" style="grid-column:span 3">Kata kunci gagasan (pisahkan |, alternatif pakai /)<input class="inp ${dirA}" data-k="acc_kw" value="${esc((acc.kw || []).map((g) => Array.isArray(g) ? g.join('/') : g).join(' | '))}"></label><label class="f">Minimal gagasan<input class="inp" type="number" min="1" data-k="acc_minh" value="${acc.min_hits ?? ''}" placeholder="otomatis 60%"></label><label class="f">Minimal kata<input class="inp" type="number" min="1" data-k="acc_minw" value="${acc.min_words ?? 5}"></label></div>`
           : `<label class="f">Teks dikte${ar ? ' (dengan harakat)' : ''}. Pisahkan potongan dengan | untuk tombol "per potongan".<textarea class="inp ${ar ? 'ar' : ''}" data-k="model_answer" dir="${ar ? 'rtl' : 'ltr'}" style="min-height:60px">${esc(q.model_answer || '')}</textarea></label>
              <label class="f">Ejaan lain yang juga diterima (opsional, pisahkan |)<input class="inp ${ar ? 'ar' : ''}" dir="${ar ? 'rtl' : 'ltr'}" data-k="acc_any" value="${esc(pipe(Array.isArray(acc) ? acc : []))}"></label>
-             <div class="row" data-rec>${q.id ? `${q.audio_path ? `<audio controls src="${CFG.SB_URL}/storage/v1/object/public/${CFG.BUCKET}/${esc(q.audio_path)}" style="height:32px"></audio><small class="chip ${String(q.audio_path).startsWith('tts/') ? 'gray' : 'ok'}">${String(q.audio_path).startsWith('tts/') ? `ElevenLabs${(q.audio_chunks || []).length ? ` · ${q.audio_chunks.length} potongan` : ''}` : 'Rekaman ustadz'}</small><button type="button" class="btn ghost sm" data-recdel>Hapus suara</button>` : '<small class="muted">Belum ada berkas suara (sementara memakai suara peramban).</small>'}<button type="button" class="btn ghost sm" data-recq="${q.id}">🎙️ Rekam bacaan ustadz</button>` : '<small class="muted">Simpan dulu untuk bisa merekam bacaan butir ini.</small>'}</div>`;
-  return `<div class="qedit t-${t}" data-qi="${i}" data-id="${q.id || ''}" data-audio="${esc(q.audio_path || '')}"><div class="row between"><b>${track === 'imla' ? 'Butir' : 'Soal'} ${i + 1}</b><div class="row">
+             ${dikteAudioHTML(q, ar)}`;
+  return `<div class="qedit t-${t}" data-qi="${i}" data-id="${q.id || ''}" data-audio="${esc(q.audio_path || '')}" data-chunks="${esc(JSON.stringify(q.audio_chunks || null))}"><div class="row between"><b>${track === 'imla' ? 'Butir' : 'Soal'} ${i + 1}</b><div class="row">
       ${track === 'imla' ? '' : `<select class="inp" data-k="qtype" style="width:auto;padding:6px 10px">${Object.entries(QTYPE).filter(([k]) => k !== 'imla').map(([k, v]) => `<option value="${k}" ${t === k ? 'selected' : ''}>${v}</option>`).join('')}</select>`}
       <select class="inp" data-k="skill" style="width:auto;padding:6px 10px">${SKILL_OPTS[t].map((k) => `<option value="${k}" ${sk === k ? 'selected' : ''}>${SKILL[k]}</option>`).join('')}</select>
       <label class="row" style="gap:4px"><small>Poin</small><input class="inp" type="number" step="0.5" min="0.5" data-k="points" value="${q.points ?? (t === 'mcq' ? 1 : t === 'essay' ? 3 : 2)}" style="width:70px;padding:6px 8px"></label>
@@ -429,10 +429,26 @@ function qEditHTML(q, i, ar, track) {
     <input class="inp" data-k="explanation" value="${esc(q.explanation || '')}" placeholder="Pembahasan singkat (bahasa Indonesia)">
     ${t === 'imla' ? '' : `<div class="grid g2"><input class="inp" data-k="prompt_id" value="${esc(q.prompt_id || '')}" placeholder="Arti soal (bahasa Indonesia)">${t === 'mcq' ? `<input class="inp" data-k="options_id" value="${esc((q.options_id || []).join(' | '))}" placeholder="Arti pilihan, pisahkan dengan |">` : '<span></span>'}</div>`}</div>`;
 }
+// Suara butir dikte: utuh + per potongan. Tiap berkas bisa diganti dengan MP3 sendiri (mis. unduhan ElevenLabs).
+const audSrc = (p) => `${CFG.SB_URL}/storage/v1/object/public/${CFG.BUCKET}/${esc(p)}`;
+const audChip = (p) => (String(p).startsWith('tts/') ? '<small class="chip gray">ElevenLabs otomatis</small>' : '<small class="chip ok">Berkas unggahan / rekaman</small>');
+function dikteAudioHTML(q, ar) {
+  if (!q.id) return '<div class="row" data-rec><small class="muted">Simpan dulu untuk bisa mengatur suara butir ini.</small></div>';
+  const parts = String(q.model_answer || '').split('|').map((x) => x.trim()).filter(Boolean);
+  const ch = Array.isArray(q.audio_chunks) ? q.audio_chunks : [];
+  const up = (attr, label) => `<label class="btn ghost sm" style="cursor:pointer">${label}<input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" ${attr} hidden></label>`;
+  const player = (p) => (p ? `<audio controls preload="none" src="${audSrc(p)}" style="height:32px;max-width:260px"></audio>${audChip(p)}` : '<small class="muted">Belum ada berkas (memakai suara peramban)</small>');
+  const row = (label, text, p, ctl) => `<div class="row" style="gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line2)"><b style="min-width:92px">${label}</b>${text ? `<span class="${ar ? 'ar' : ''}" dir="${ar ? 'rtl' : 'ltr'}" style="min-width:120px;flex:1">${esc(text)}</span>` : '<span style="flex:1"></span>'}${player(p)}${ctl}</div>`;
+  let h = `<div data-rec style="margin-top:6px"><div class="row between"><small class="muted"><b>Suara butir</b> · ganti satu per satu dengan MP3 sendiri, misalnya hasil unduhan ElevenLabs.</small><button type="button" class="btn ghost sm" data-ttsq="${q.id}">🔁 Buat ulang suara butir ini</button></div>`;
+  h += row('Utuh', parts.length > 1 ? '' : parts[0] || '', q.audio_path, `${up('data-upfull', '⬆️ Ganti MP3')}<button type="button" class="btn ghost sm" data-recq="${q.id}">🎙️ Rekam</button>${q.audio_path ? '<button type="button" class="btn ghost sm" data-recdel>Hapus</button>' : ''}`);
+  if (parts.length > 1) parts.forEach((t, k) => { h += row(`Potongan ${k + 1}`, t, ch[k], `${up(`data-upchunk="${k}"`, '⬆️ Ganti MP3')}${ch[k] ? `<button type="button" class="btn ghost sm" data-chdel="${k}">Hapus</button>` : ''}`); });
+  h += '<small class="muted">Ubah teks dikte? Simpan stage dulu, baru ganti suaranya. Tombol “Buat ulang suara” untuk seluruh stage akan menimpa berkas yang diunggah di sini.</small></div>';
+  return h;
+}
 function readQEl(el, track) {
   const g = (k) => { const x = $(`[data-k=${k}]`, el); return x ? x.value.trim() : ''; };
   const t = track === 'imla' ? 'imla' : (g('qtype') || 'mcq');
-  const q = { id: el.dataset.id ? Number(el.dataset.id) : null, qtype: t, skill: g('skill'), points: Number(g('points') || 1), prompt: g('prompt'), objective: g('objective'), hint: g('hint'), explanation: g('explanation'), prompt_id: g('prompt_id'), model_answer: g('model_answer'), audio_path: el.dataset.audio || null, options: [], correct: null, accept: null, options_id: null };
+  const q = { id: el.dataset.id ? Number(el.dataset.id) : null, qtype: t, skill: g('skill'), points: Number(g('points') || 1), prompt: g('prompt'), objective: g('objective'), hint: g('hint'), explanation: g('explanation'), prompt_id: g('prompt_id'), model_answer: g('model_answer'), audio_path: el.dataset.audio || null, audio_chunks: (() => { try { return JSON.parse(el.dataset.chunks || 'null'); } catch { return null; } })(), options: [], correct: null, accept: null, options_id: null };
   if (t === 'mcq') {
     const o = $$('[data-o]', el).map((x) => x.value.trim()); const c = $('input[type=radio]:checked', el); const ci = c ? Number(c.value) : 0;
     o.forEach((x, j) => { if (x) { if (j === ci) q.correct = q.options.length; q.options.push(x); } }); if (q.correct == null) q.correct = 0;
@@ -503,14 +519,42 @@ route(/^\/admin\/unit\/(new)\/(istima|imla)\/(ar|en)\/(\d)$|^\/admin\/unit\/(\d+
       $('[data-up]', el).onclick = () => { if (!i) return; const l = readQs(); [l[i - 1], l[i]] = [l[i], l[i - 1]]; drawQs(l); };
       $('[data-dn]', el).onclick = () => { const l = readQs(); if (i >= l.length - 1) return; [l[i + 1], l[i]] = [l[i], l[i + 1]]; drawQs(l); };
       const ts = $('[data-k=qtype]', el); if (ts) ts.onchange = () => { const l = readQs(); l[i].skill = null; drawQs(l); };
+      const qid = Number(el.dataset.id);
+      const setChunks = (arr) => { el.dataset.chunks = JSON.stringify(arr && arr.some(Boolean) ? arr : null); };
+      const pickExt = (f) => { const e = String(f.name || '').split('.').pop().toLowerCase(); return ['mp3', 'm4a', 'wav', 'ogg', 'webm', 'weba'].includes(e) ? (e === 'webm' ? 'weba' : e) : 'mp3'; };
+      const upAudio = async (f, tag) => uploadToUnit(u.id, new File([f], `dikte-q${qid}-${tag}.${pickExt(f)}`, { type: f.type || 'audio/mpeg' }));
+      const delOld = (p) => { if (p && !String(p).startsWith('tts/')) edge('lab-video', { action: 'delete', token: S.admTok, path: p }).catch(() => {}); };
+      const setFull = async (path) => { const old = el.dataset.audio; await admRpc('lab_admin_set_q_audio', { p_qid: qid, p_path: path }); delOld(old); el.dataset.audio = path || ''; drawQs(readQs()); };
       const rb = $('[data-recq]', el);
       if (rb) rb.onclick = () => recordAudio(rb, async (blob, type) => {
-        try { const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'weba'; const path = await uploadToUnit(u.id, new File([blob], `imla-${rb.dataset.recq}.${ext}`, { type }));
-          const old = el.dataset.audio; await admRpc('lab_admin_set_q_audio', { p_qid: Number(rb.dataset.recq), p_path: path }); if (old) edge('lab-video', { action: 'delete', token: S.admTok, path: old }).catch(() => {});
-          el.dataset.audio = path; const l = readQs(); drawQs(l); toast('Rekaman butir tersimpan.', 'ok'); } catch (e) { handleErr(e); }
+        try { const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'weba'; const path = await uploadToUnit(u.id, new File([blob], `imla-${qid}.${ext}`, { type }));
+          await setFull(path); toast('Rekaman butir tersimpan.', 'ok'); } catch (e) { handleErr(e); }
       });
       const rd = $('[data-recdel]', el);
-      if (rd) rd.onclick = async () => { const old = el.dataset.audio; await admRpc('lab_admin_set_q_audio', { p_qid: Number(el.dataset.id), p_path: null }); edge('lab-video', { action: 'delete', token: S.admTok, path: old }).catch(() => {}); el.dataset.audio = ''; drawQs(readQs()); };
+      if (rd) rd.onclick = async () => { try { await setFull(null); toast('Suara utuh dihapus.', 'ok'); } catch (e) { handleErr(e); } };
+      const uf = $('[data-upfull]', el);
+      if (uf) uf.onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { toast('Mengunggah suara utuh…'); await setFull(await upAudio(f, 'utuh')); toast(`Suara utuh butir ${i + 1} diganti.`, 'ok'); } catch (er) { handleErr(er); } };
+      $$('[data-upchunk]', el).forEach((inp) => { inp.onchange = async (e) => {
+        const f = e.target.files[0]; if (!f) return; const k = Number(inp.dataset.upchunk);
+        try { toast(`Mengunggah potongan ${k + 1}…`); const path = await upAudio(f, `p${k + 1}`);
+          const r = await admRpc('lab_admin_set_q_chunk', { p_qid: qid, p_idx: k + 1, p_path: path }); delOld(r && r.old);
+          const arr = Array.from({ length: r.n }, (_, j) => (JSON.parse(el.dataset.chunks || 'null') || [])[j] || null); arr[k] = path; setChunks(arr);
+          drawQs(readQs()); toast(`Potongan ${k + 1} butir ${i + 1} diganti.`, 'ok');
+        } catch (er) { handleErr(/BAD_INDEX|NO_CHUNKS/.test(er.message || '') ? new Error('Jumlah potongan berubah. Simpan stage dulu, lalu unggah lagi.') : er); }
+      }; });
+      $$('[data-chdel]', el).forEach((b) => { b.onclick = async () => {
+        const k = Number(b.dataset.chdel);
+        try { const r = await admRpc('lab_admin_set_q_chunk', { p_qid: qid, p_idx: k + 1, p_path: null }); delOld(r && r.old);
+          const arr = (JSON.parse(el.dataset.chunks || 'null') || []).slice(); arr[k] = null; setChunks(arr); drawQs(readQs()); toast(`Suara potongan ${k + 1} dihapus.`, 'ok');
+        } catch (er) { handleErr(er); }
+      }; });
+      const tq = $('[data-ttsq]', el);
+      if (tq) tq.onclick = async () => {
+        if (!confirm(`Buat ulang suara ElevenLabs untuk butir ${i + 1} saja? Potongan yang diunggah di butir ini akan tertimpa, dan perubahan yang belum disimpan di halaman ini hilang.`)) return;
+        tq.disabled = true; tq.textContent = 'Membuat suara…';
+        try { await edge('lab-tts', { action: 'question', id: qid, token: S.admTok }); toast(`Suara butir ${i + 1} dibuat ulang.`, 'ok'); go(`/admin/unit/${u.id}`); }
+        catch (er) { toast(ttsErr(er.message), 'bad'); tq.disabled = false; tq.textContent = '🔁 Buat ulang suara butir ini'; }
+      };
     });
   };
   drawQs(qs);
