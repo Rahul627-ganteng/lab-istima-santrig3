@@ -813,21 +813,23 @@ route(/^\/admin\/voices$/, async () => {
         <div class="prog hidden mt8" id="ttsProg"><i></i></div><small class="muted" id="ttsNow"></small><div class="col mt8" id="ttsLog" style="font-size:13px;max-height:220px;overflow:auto"></div>` : ''}
         <p class="muted" style="font-size:13px">Teks yang diubah di editor otomatis kehilangan suaranya dan masuk antrean lagi. Rekaman ustadz tidak pernah ditimpa.</p></div></div>
     <div class="col"><div class="card"><h3>🎙️ Pembagian suara (laki-laki)</h3>
-      <label class="f">Model<select class="inp" id="tv_model">${['eleven_multilingual_v2', 'eleven_v3', 'eleven_flash_v2_5'].map((m) => `<option ${((V.model || 'eleven_multilingual_v2') === m) ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+      <label class="f">Model<select class="inp" id="tv_model">${['eleven_v4', 'eleven_v3', 'eleven_multilingual_v2', 'eleven_flash_v2_5'].map((m) => `<option ${((V.model || 'eleven_multilingual_v2') === m) ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+      <div class="grid g2 mt8"><label class="f">Audio tag dikte (Imla' & Dictation)<input class="inp" id="tv_tagd" value="${esc(V.tag_dictation || '')}" placeholder="[slow and stable, clear dictation]"></label><label class="f">Audio tag simakan (Istima')<input class="inp" id="tv_tagl" value="${esc(V.tag_listening || '')}" placeholder="[slow and stable]"></label></div>
+      <small class="muted">Audio tag hanya dibaca model eleven_v4 dan eleven_v3.</small>
       <div class="grid g2 mt8"><label class="f">Pembaca Imla' & narasi Arab<input class="inp" id="tv_ar" value="${esc(V.ar || '')}"></label><label class="f">Pembaca Digital Dictation (Inggris)<input class="inp" id="tv_en" value="${esc(V.en || '')}"></label></div>
       <small class="muted">${nm(V.ar)} · ${nm(V.en)}</small>
       <label class="f mt8">Kecepatan bacaan dikte (0,7–1,2)<input class="inp" type="number" step="0.05" min="0.7" max="1.2" id="tv_speed" value="${V.imla_speed ?? 0.9}"></label>
       <label class="f mt8">Tokoh percakapan → suara (satu per baris, format: nama = voice_id)<textarea class="inp" id="tv_spk" dir="auto" style="min-height:120px;font-family:monospace">${esc(Object.entries(V.speakers || {}).map(([k, v]) => `${k} = ${v}`).join('\n'))}</textarea></label>
-      <label class="f mt8">Suara cadangan untuk tokoh lain (satu voice_id per baris, dipakai bergiliran)<textarea class="inp" id="tv_cast" style="min-height:80px;font-family:monospace">${esc((V.cast || []).join('\n'))}</textarea></label>
+      <label class="f mt8">Suara tokoh percakapan (satu voice_id per baris, dipakai bergiliran)<textarea class="inp" id="tv_cast" style="min-height:80px;font-family:monospace">${esc((V.cast || []).join('\n'))}</textarea></label>
       <div class="col mt8" style="font-size:13px">${Object.entries(N).map(([id, n]) => `<span><b>${esc(n)}</b> <code>${esc(id)}</code></span>`).join('')}</div>
-      <p class="muted" style="font-size:13px">Dalam satu percakapan, tiap tokoh selalu mendapat suara yang berbeda. Setelah mengganti suara, pakai tombol "Buat ulang" di editor stage.</p>
+      <p class="muted" style="font-size:13px">Tokoh percakapan mendapat suara dari daftar di atas secara bergiliran; narasi memakai pembaca Arab/Inggris. Setelah mengganti suara, pakai tombol "Buat ulang" di editor stage.</p>
       ${isAdmin() ? '<button class="btn mt8" id="tvSave">Simpan pembagian suara</button>' : '<small class="muted">Hanya admin yang bisa mengubah pembagian suara.</small>'}</div></div></div>`;
   const sv = $('#tvSave');
   if (sv) sv.onclick = async () => {
     const speakers = {}; $('#tv_spk').value.split('\n').forEach((l) => { const m = l.split('='); if (m.length >= 2 && m[0].trim() && m[1].trim()) speakers[ttsNorm(m[0])] = m[1].trim(); });
     const cast = $('#tv_cast').value.split(/\s+/).map((x) => x.trim()).filter(Boolean);
     const sp = Math.min(1.2, Math.max(0.7, Number($('#tv_speed').value) || 0.9));
-    const data = { ...V, model: $('#tv_model').value, ar: $('#tv_ar').value.trim(), en: $('#tv_en').value.trim(), imla_speed: sp, speakers, cast };
+    const data = { ...V, model: $('#tv_model').value, ar: $('#tv_ar').value.trim(), en: $('#tv_en').value.trim(), imla_speed: sp, speakers, cast, tag_dictation: $('#tv_tagd').value.trim(), tag_listening: $('#tv_tagl').value.trim() };
     if (!data.ar || !data.en) return toast('Isi voice_id pembaca Arab dan Inggris.', 'bad');
     try { await admRpc('lab_admin_save_settings', { p_data: { tts_voices: data } }); toast('Pembagian suara tersimpan.', 'ok'); } catch (er) { handleErr(er); }
   };
