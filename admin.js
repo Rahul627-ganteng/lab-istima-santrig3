@@ -1,4 +1,4 @@
-/* Mukhtabar Istima' — Panel Admin & Guru
+/* Language Laboratory — Panel Admin & Guru
    Dashboard, data santri, gelombang/kursus, jadwal, materi & soal, unggah video, nilai, laporan & evaluasi, pengaturan. */
 'use strict';
 
@@ -723,7 +723,7 @@ route(/^\/admin\/export$/, async () => {
     e.target.disabled = true; e.target.textContent = 'Menyiapkan…';
     try {
       const files = []; for (const [k] of EXPORTS) files.push({ name: `${k}.csv`, data: rowsToCSV(await get(k)) });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(makeZip(files)); a.download = `mukhtabar-istima-data-${day}.zip`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+      const a = document.createElement('a'); a.href = URL.createObjectURL(makeZip(files)); a.download = `language-lab-data-${day}.zip`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
       toast('Berkas ZIP diunduh.', 'ok');
     } catch (er) { handleErr(er); }
     e.target.disabled = false; e.target.textContent = '⬇️ Unduh semua (ZIP berisi CSV)';

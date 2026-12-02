@@ -1,4 +1,4 @@
-/* Mukhtabar Istima' — bahasa tampilan (Indonesia bawaan · العربية · English)
+/* Language Laboratory — bahasa tampilan (Indonesia bawaan · العربية · English)
    Teks antarmuka ditulis dalam bahasa Indonesia di app.js; berkas ini menerjemahkannya saat ditampilkan.
    Materi (soal, judul unit, nama) tidak diterjemahkan. Panel admin tetap berbahasa Indonesia. */
 'use strict';

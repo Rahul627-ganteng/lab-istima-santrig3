@@ -1,4 +1,4 @@
-/* Mukhtabar Istima' — Listening Lab
+/* Language Laboratory · Lab. Bahasa · مختبر اللغة
    Aplikasi santri (login stambuk, peta level, latihan menyimak, kuis, ujian, riwayat, peringkat, lencana)
    Panel admin ada di admin.js. Semua data lewat fungsi RPC Supabase (lab_*). */
 'use strict';
@@ -91,7 +91,7 @@ const BADGES = [
 const starsHTML = (n, big) => `<span class="${big ? 'bigstars' : 'stars'}">${[1, 2, 3].map((i) => `<span class="${i <= (n || 0) ? 'on' : ''}">★</span>`).join('')}</span>`;
 const LOGO = `<svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lgM" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F74F0"/><stop offset="1" stop-color="#0B2A5B"/></linearGradient></defs><rect width="40" height="40" rx="12" fill="url(#lgM)"/><g fill="#fff"><rect x="9" y="17" width="3" height="6" rx="1.5"/><rect x="14" y="12" width="3" height="16" rx="1.5"/><rect x="19" y="8" width="3" height="24" rx="1.5"/><rect x="24" y="13" width="3" height="14" rx="1.5"/><rect x="29" y="16" width="3" height="8" rx="1.5"/></g></svg>`;
 const WAVE = `<svg class="wave" viewBox="0 0 340 120" aria-hidden="true"><g fill="#fff">${Array.from({ length: 28 }, (_, i) => { const h = 18 + Math.round(Math.abs(Math.sin(i * 0.7)) * 90); return `<rect x="${i * 12}" y="${120 - h}" width="7" height="${h}" rx="3.5"/>`; }).join('')}</g></svg>`;
-const brandHTML = (to = '#/') => `<a class="brand" href="${to}">${LOGO}<span class="brand-txt"><b>${esc(S.info?.app_name || "Mukhtabar Istima'")}</b><span>مختبر الاستماع · Listening Lab</span></span></a>`;
+const brandHTML = (to = '#/') => `<a class="brand" href="${to}">${LOGO}<span class="brand-txt"><b>${esc(S.info?.app_name || 'Language Laboratory')}</b><span>Lab. Bahasa · مختبر اللغةِ</span></span></a>`;
 
 /* ---------- API ---------- */
 async function rpc(fn, params = {}) {
@@ -1151,7 +1151,7 @@ route(/^\/panduan(?:\/(istima|imla|dict|keyboard))?$/, async (tab = 'istima') =>
     return;
   }
   try { S.info = await rpc('lab_public_info'); } catch (e) { S.info = null; }
-  document.title = `${S.info?.app_name || "Mukhtabar Istima'"} · Listening Lab`;
+  document.title = `${S.info?.app_name || 'Language Laboratory'} · Lab. Bahasa · مختبر اللغة`;
   if (!location.hash) location.hash = S.token ? '#/' : '#/login';
   else render();
 })();
