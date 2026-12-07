@@ -91,7 +91,11 @@ const BADGES = [
 // [[A:teks]] → teks bergaris bawah berlabel (soal Written Expression / تحديد الخطأ)
 const fmtQ = (s) => esc(s).replace(/\[\[([A-Dأبجد]):(.+?)\]\]/g, '<u class="ei">$2<sub>$1</sub></u>');
 const starsHTML = (n, big) => `<span class="${big ? 'bigstars' : 'stars'}">${[1, 2, 3].map((i) => `<span class="${i <= (n || 0) ? 'on' : ''}">★</span>`).join('')}</span>`;
-const LOGO = `<svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lgM" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F74F0"/><stop offset="1" stop-color="#0B2A5B"/></linearGradient></defs><rect width="40" height="40" rx="12" fill="url(#lgM)"/><g fill="#fff"><rect x="9" y="17" width="3" height="6" rx="1.5"/><rect x="14" y="12" width="3" height="16" rx="1.5"/><rect x="19" y="8" width="3" height="24" rx="1.5"/><rect x="24" y="13" width="3" height="14" rx="1.5"/><rect x="29" y="16" width="3" height="8" rx="1.5"/></g></svg>`;
+const LOGO = `<svg class="brand-mark" viewBox="0 0 128 128" aria-hidden="true"><defs><linearGradient id="lgM_gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE48F"/><stop offset="1" stop-color="#F5A90A"/></linearGradient><linearGradient id="lgM_nv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F74F0"/><stop offset="1" stop-color="#0B2A5B"/></linearGradient></defs><circle cx="64" cy="64" r="60" fill="#EAF2FF"/>
+<path d="M30 24 H70 A16 16 0 0 1 86 40 V62 A16 16 0 0 1 70 78 H44 L28 92 L31 78 A16 16 0 0 1 14 62 V40 A16 16 0 0 1 30 24 Z" fill="url(#lgM_nv)"/>
+<text x="44" y="60" text-anchor="middle" font-family="Noto Naskh Arabic, serif" font-weight="700" font-size="40" fill="#fff">ع</text>
+<path d="M62 52 H98 A15 15 0 0 1 113 67 V86 A15 15 0 0 1 98 101 H96 L99 114 L84 101 H62 A15 15 0 0 1 47 86 V67 A15 15 0 0 1 62 52 Z" fill="url(#lgM_gd)" stroke="#EAF2FF" stroke-width="4"/>
+<text x="80" y="94" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-weight="800" font-size="38" fill="#0B2A5B">A</text></svg>`;
 const WAVE = `<svg class="wave" viewBox="0 0 340 120" aria-hidden="true"><g fill="#fff">${Array.from({ length: 28 }, (_, i) => { const h = 18 + Math.round(Math.abs(Math.sin(i * 0.7)) * 90); return `<rect x="${i * 12}" y="${120 - h}" width="7" height="${h}" rx="3.5"/>`; }).join('')}</g></svg>`;
 const brandHTML = (to = '#/') => `<a class="brand" href="${to}">${LOGO}<span class="brand-txt"><b>${esc(S.info?.app_name || 'Language Laboratory')}</b><span>Lab. Bahasa · <bdi style="white-space:nowrap">مختبر اللغةِ</bdi></span></span></a>`;
 
@@ -269,7 +273,7 @@ function shell(active, inner) {
     <nav class="nav">${nav.map(([k, href, t]) => `<a href="${href}" class="${active === k ? 'on' : ''}">${t}</a>`).join('')}</nav>
     <span class="spacer"></span>
     ${langPicker()}
-    ${me ? `<div class="userchip"><span class="xp">${num(me.xp)} XP</span><span class="uname"><b style="font-size:13px">${esc(firstName(me.full_name))}</b> <small>· ${esc(shortWho(me))}</small></span><div class="avatar">${esc(initials(me.full_name))}</div></div><button class="btn ghost sm" id="btnOut">Keluar</button>` : ''}
+    ${me ? `<div class="userchip"><span class="xp">${num(me.xp)} XP</span><span class="uname"><b style="font-size:13px">${esc(firstName(me.full_name))}</b> <small>· ${esc(shortWho(me))}</small></span><a href="#/profile" title="Profil saya" style="display:flex">${avatarHTML(me.profile, me.full_name)}</a></div><button class="btn ghost sm" id="btnOut">Keluar</button>` : ''}
   </div></header>${me && me.kind === 'admin' ? `<div class="previewbar">👁️ ${T('Mode pratinjau admin: semua level terbuka. Nilai di akun ini tidak masuk laporan.')}</div>` : ''}<main class="page">${inner}</main><div class="foot">${esc(S.info?.institution || '')} · ${T('Materi bersumber dari Al Jazeera Learning Arabic, VOA Learning English, dan tim Laboratorium Bahasa (sumber tercantum di setiap stage).')}</div>`;
   const b = $('#btnOut'); if (b) b.onclick = logoutStudent;
   bindLangPicker();
@@ -1136,7 +1140,7 @@ route(/^\/rank$/, async () => {
     $('#lb').innerHTML = spinner();
     try {
       const d = await rpc('lab_leaderboard', { p_token: S.token, p_scope: scope, p_period: period });
-      $('#lb').innerHTML = `${d.me ? `<div class="card soft mb16"><b>Posisimu: #${d.me.rank}</b> · ${num(d.me.points)} XP</div>` : ''}<div class="card pad0">${d.rows.length ? d.rows.map((r) => `<div class="lb-row ${r.me ? 'me' : ''}"><div class="lb-rank ${r.rank <= 3 ? 'r' + r.rank : ''}">${r.rank}</div><div class="avatar">${esc(initials(r.name))}</div><div><b>${esc(r.name)}</b>${r.me ? ' <span class="chip">Kamu</span>' : ''}<br><small>${d.kind === 'santri' ? `${T('Kelas')} ${esc(r.grp || r.kelas || '')}` : d.kind === 'guru' ? `${T('Guru tahun')} ${esc(r.grp || '')}` : ''}${r.origin ? ' · ' + esc(r.origin) : ''}</small></div><div class="lb-pts">${num(r.points)} XP</div></div>`).join('') : '<div class="empty">Belum ada data.</div>'}</div>`;
+      $('#lb').innerHTML = `${d.me ? `<div class="card soft mb16"><b>Posisimu: #${d.me.rank}</b> · ${num(d.me.points)} XP</div>` : ''}<div class="card pad0">${d.rows.length ? d.rows.map((r) => `<div class="lb-row ${r.me ? 'me' : ''}"><div class="lb-rank ${r.rank <= 3 ? 'r' + r.rank : ''}">${r.rank}</div>${avatarHTML({ av: r.av, th: r.th }, r.name)}<div><b>${esc(r.name)}</b>${r.me ? ' <span class="chip">Kamu</span>' : ''}<br><small>${d.kind === 'santri' ? `${T('Kelas')} ${esc(r.grp || r.kelas || '')}` : d.kind === 'guru' ? `${T('Guru tahun')} ${esc(r.grp || '')}` : ''}${r.origin ? ' · ' + esc(r.origin) : ''}</small></div><div class="lb-pts">${num(r.points)} XP</div></div>`).join('') : '<div class="empty">Belum ada data.</div>'}</div>`;
     } catch (e) { handleErr(e); }
   };
   $$('[data-s]').forEach((b) => { b.onclick = () => { scope = b.dataset.s; $$('[data-s]').forEach((x) => x.classList.toggle('on', x === b)); draw(); }; });

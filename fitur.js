@@ -135,6 +135,7 @@ const BADGE_CAT = [
   { code: 'imla_first', ic: '🖋️', name: 'Katib Pemula', desc: "Menyelesaikan Imla' Roqmi atau Dictation pertama", cat: 'start', r: 'c' },
   { code: 'bilingual', ic: '🌐', name: 'Dwibahasa', desc: 'Berlatih bahasa Arab dan Inggris', cat: 'start', r: 'c' },
   { code: 'level_up', ic: '🚀', name: 'Naik Tingkat', desc: 'Membuka level baru', cat: 'start', r: 'c' },
+  { code: 'profile_done', ic: '🪪', name: 'Kenalan Dulu', desc: 'Melengkapi profil: foto atau avatar, hobi, bahasa kegemaran, target, dan moto', cat: 'start', r: 'c', prog: (p) => [profileScore(p.profile), 5] },
   { code: 'jump', ic: '⚡', name: 'Lompat Level', desc: 'Lulus jalur loncat (stage 1–2 level atas)', cat: 'perf', r: 'r' },
   { code: 'perfect', ic: '💯', name: 'Sempurna', desc: "Nilai 100 di latihan istima'", cat: 'perf', r: 'r' },
   { code: 'imla_perfect', ic: '✍️', name: "Imla' Sempurna", desc: "Nilai 100 di Imla' Roqmi atau Dictation", cat: 'perf', r: 'r' },
@@ -414,8 +415,8 @@ const sparkSVG = (vals, w = 90, h = 26) => {
 function profileHeaderHTML(p) {
   const pl = playerLevel(p.student.xp); const s = p.student;
   return `<section class="hero phero">${WAVE}<div class="row" style="position:relative;gap:22px;align-items:center">
-    <div class="pavatar t${pl.tier}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" class="pa-bg"/><circle cx="60" cy="60" r="54" class="pa-xp" stroke-dasharray="${(2 * Math.PI * 54 * pl.pct / 100).toFixed(1)} 999" transform="rotate(-90 60 60)"/></svg><span class="pa-ini">${esc(initials(s.full_name))}</span><span class="pa-lv">LV ${pl.lv}</span></div>
-    <div style="flex:1;min-width:220px"><small>${esc(pl.title)} · <span class="ar-inline">${esc(pl.ar)}</span></small><h1 class="mb0">${esc(s.full_name)}</h1>
+    <div class="pavatar t${pl.tier}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" class="pa-bg"/><circle cx="60" cy="60" r="54" class="pa-xp" stroke-dasharray="${(2 * Math.PI * 54 * pl.pct / 100).toFixed(1)} 999" transform="rotate(-90 60 60)"/></svg>${(() => { const x = avatarInner(p.profile, s.full_name, true); return `<button type="button" class="pa-ini ${x.cls}" data-pedit title="Ubah foto atau avatar" aria-label="Ubah foto atau avatar">${x.html}</button>`; })()}<span class="pa-lv">LV ${pl.lv}</span></div>
+    <div style="flex:1;min-width:220px"><small>${esc(pl.title)} · <span class="ar-inline">${esc(pl.ar)}</span></small><h1 class="mb0">${esc(s.full_name)}</h1>${p.profile?.motto ? `<div class="pmotto" dir="auto" data-noi18n>“${esc(p.profile.motto)}”</div>` : ''}
       <div class="muted">${esc(whoLabel(s))}${s.stambuk && s.kind === 'santri' ? ' · ' + esc(s.stambuk) : ''}${s.origin ? ' · ' + esc(s.origin) : ''}</div>
       <div class="xpbar mt8"><i style="width:${pl.pct}%"></i><span>${num(s.xp)} XP · ${num(pl.nxt - s.xp)} XP lagi ke level ${pl.lv + 1}</span></div></div>
     <div class="row" style="gap:24px"><div class="stat"><b>${num((p.badges || []).length)}</b><span>Lencana</span></div><div class="stat"><b>${num(p.stats.units_passed)}</b><span>Stage lulus</span></div><div class="stat"><b>${num(p.stats.avg, 1)}</b><span>Rata-rata</span></div><div class="stat"><b>${num(s.streak)}🔥</b><span>Pekan beruntun</span></div></div></div></section>`;
@@ -433,8 +434,10 @@ async function renderProfilePage(tab = 'map') {
   const tabs = [['map', '🗺️ Peta skill'], ['badges', '🏅 Lencana'], ['certs', '🎓 Sertifikat'], ['stats', '📈 Statistik & identitas']];
   shell('profile', `${profileHeaderHTML(p)}
     <div class="row between mt16"><div class="lang-tabs ptabs">${tabs.map(([k, n]) => `<button data-pt="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div><button class="btn ghost sm" id="out2">Keluar dari akun</button></div>
+    <div id="pabout" class="mt16">${profileAboutHTML(p.profile)}</div>
     <div id="pbody" class="mt16"></div>`);
   $('#out2').onclick = logoutStudent;
+  $$('[data-pedit]').forEach((b) => { b.onclick = () => openProfileEditor(p.profile, p.student.full_name, () => renderProfilePage(tab)); });
   const draw = async (t) => {
     $$('[data-pt]').forEach((b) => b.classList.toggle('on', b.dataset.pt === t)); history.replaceState(null, '', `#/profile/${t}`);
     const el = $('#pbody');
