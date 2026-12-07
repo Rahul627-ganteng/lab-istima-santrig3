@@ -29,8 +29,10 @@ const cefrFromScore = (t) => (t >= 620 ? 'C1' : t >= 543 ? 'B2' : t >= 433 ? 'B1
 const BANDS = {
   1: { name: 'Dasar', cefr: 'A2', max: 500, ar: 'الْمُسْتَوَى الْأَسَاسِيُّ', d: 'Setara TOEFL ITP Level 2 / TOEFL Junior. Target skor 343–432.', d_ar: 'Simakan sehari-hari dan tarakib dasar. Target skor 343–432; standar lulus S1 UIN Jakarta (375–400) ada di jenjang ini.' },
   2: { name: 'Menengah', cefr: 'B1', max: 580, ar: 'الْمُسْتَوَى الْمُتَوَسِّطُ', d: 'Setara TOEFL ITP Level 1 bagian bawah. Target skor 433–542.', d_ar: 'Dialog panjang, ceramah pendek, kana/inna, nawashib & jawazim. Target skor 433–542, di atas standar S2 UIN Jakarta (450).' },
-  3: { name: 'Lanjut', cefr: 'B2', max: 677, ar: 'الْمُسْتَوَى الْمُتَقَدِّمُ', d: 'Setara TOEFL ITP Level 1 bagian atas. Target skor 543 ke atas.', d_ar: 'Ceramah akademik, teks argumentatif, dan i‘rab lanjut. Target skor 543 ke atas.' }
+  3: { name: 'Lanjut', cefr: 'B2', max: 610, ar: 'الْمُسْتَوَى الْمُتَقَدِّمُ', d: 'Setara TOEFL ITP Level 1 tingkat B2. Target skor 543–619.', d_ar: 'Ceramah akademik, teks argumentatif, dan i‘rab lanjut. Target skor 543–619.' },
+  4: { name: 'Mahir', cefr: 'C1', max: 677, ar: 'الْمُسْتَوَى الْمُتَمَيِّزُ', d: 'Tingkat tertinggi TOEFL ITP (C1). Target skor 620–677.', d_ar: 'Diskusi ilmiah, teks turats & akademik, uslub nahwu tingkat tinggi. Target skor 620–677, puncak skala TOAFL.' }
 };
+const BAND_LIST = Object.keys(BANDS).map(Number);
 const SECTION = {
   listening: { ic: '🎧', id: 'Menyimak', en: 'Listening Comprehension', ar: 'فَهْمُ الْمَسْمُوعِ' },
   structure: { ic: '🧩', id: 'Struktur & ungkapan', en: 'Structure & Written Expression', ar: 'التَّرَاكِيبُ وَالتَّعْبِيرَاتُ' },
@@ -50,6 +52,7 @@ const TEST_INFO = {
     notes: [
       'TOEFL ITP Level 2 (Pra-TOEFL): 95 soal, 70 menit, skor 200–500, dipetakan ke CEFR A2–B1.',
       'TOEFL Junior Standard: tiga bagian × 42 soal (Listening, Language Form & Meaning, Reading), skor 200–300 per bagian (total 600–900). CEFR A2 ≈ 210–240, B1 ≈ 245–285, B2 ≈ 290–300 per bagian.',
+      'Level tertinggi yang diukur TOEFL ITP Level 1 adalah C1 (skor 620–677). Level C2 tidak dipetakan untuk TOEFL ITP; untuk membuktikan C2 dipakai TOEFL iBT (skor 6).',
       'TOEFL iBT sejak 21 Januari 2026 memakai skala 1–6: 3–3,5 ≈ B1, 4–4,5 ≈ B2, 5–5,5 ≈ C1, 6 ≈ C2.',
       'Syarat umum di Indonesia: kelulusan S1/S2 400–550 (ITP); beasiswa luar negeri biasanya ≥ 550.'
     ]
@@ -65,6 +68,7 @@ const TEST_INFO = {
       'Struktur (التراكيب والتعبيرات): ± 20 soal melengkapi kalimat dan ± 20 soal mencari kata yang salah (تَحْدِيدُ الْخَطَأِ).',
       'Bacaan: sinonim kata dalam konteks, isi dan makna tersirat paragraf, serta penggunaan kata (i‘rab, isytiqaq, makna huruf).',
       'Standar kelulusan PPB UIN Jakarta: S1 375 (prodi umum) / 400 (prodi keagamaan); S2 450.',
+      'Skala TOAFL gaya PBT berpuncak di ± 677. Jenjang Mahir di aplikasi ini melatih rentang tertinggi (620–677, setara C1).',
       'TOAFL belum punya pemetaan CEFR resmi. Kajian validasi menempatkan bagian struktur & bacaan di sekitar A2–B1. Aplikasi ini memakai patokan yang sama dengan TOEFL ITP agar mudah dibandingkan (prediksi).'
     ]
   }
@@ -87,7 +91,7 @@ const PREP_GUIDE = {
       tips: ['Baca kalimat pertama tiap paragraf untuk memetakan isi.', 'Soal kosakata: ganti kata dengan tiap pilihan, lihat mana yang paling pas dengan kalimatnya.', 'Rujukan: cari kata benda sebelum kata ganti yang cocok jumlahnya (tunggal/jamak).', 'Soal "NOT mentioned": coret pilihan yang ADA di teks.', 'Atur waktu: ± 1 menit per soal.'],
       drill: ['Baca 1 artikel pendek sehari, tulis gagasan utamanya dalam 1 kalimat bahasa Inggris.']
     },
-    plan: ['Pekan 1–2: kuasai jenjang Dasar (A2) — targetkan nilai ≥ 75 di ketiga set.', 'Pekan 3–4: jenjang Menengah (B1) — fokus pada pola struktur yang sering salah.', 'Pekan 5+: jenjang Lanjut (B2) dan simulasi berkala; bandingkan skor tiap pekan.']
+    plan: ['Pekan 1–2: kuasai jenjang Dasar (A2) — targetkan nilai ≥ 75 di ketiga set.', 'Pekan 3–4: jenjang Menengah (B1) — fokus pada pola struktur yang sering salah.', 'Pekan 5–6: jenjang Lanjut (B2) dan simulasi berkala; bandingkan skor tiap pekan.', 'Pekan 7+: jenjang Mahir (C1) — kuliah panjang, teks akademik berlapis, dan inversi/subjunctive; targetkan simulasi ≥ 620.']
   },
   ar: {
     listening: {
@@ -105,7 +109,7 @@ const PREP_GUIDE = {
       tips: ['Baca judul dan kalimat pertama tiap paragraf.', 'Untuk makna kata, perhatikan wazan dan akar kata (isytiqaq).', 'Rujukan dhamir: cocokkan jenis (mudzakkar/muannats) dan jumlahnya.', 'Soal i‘rab: tentukan dulu fungsi kata dalam kalimat, baru tanda i‘rab-nya.'],
       drill: ['Baca 1 paragraf sehari dari kitab/majalah Arab sederhana; garis bawahi 5 kata baru dan tentukan akarnya.']
     },
-    plan: ['Pekan 1–2: jenjang Dasar (A2) — tarakib dasar: naʿt, idhafah, jar-majrur.', 'Pekan 3–4: jenjang Menengah (B1) — kana/inna, nawashib & jawazim, ‘adad.', 'Pekan 5+: jenjang Lanjut (B2) — hal, tamyiz, majhul; simulasi TOAFL berkala.']
+    plan: ['Pekan 1–2: jenjang Dasar (A2) — tarakib dasar: naʿt, idhafah, jar-majrur.', 'Pekan 3–4: jenjang Menengah (B1) — kana/inna, nawashib & jawazim, ‘adad.', 'Pekan 5–6: jenjang Lanjut (B2) — hal, tamyiz, majhul; simulasi TOAFL berkala.', 'Pekan 7+: jenjang Mahir (C1) — la nafiyah lil-jins, istitsna’, ta‘ajjub, al-asma’ al-khamsah, teks turats; targetkan simulasi ≥ 620.']
   }
 };
 
@@ -180,7 +184,10 @@ const BADGE_CAT = [
   { code: 'toafl_b2', ic: '🔵', name: 'TOAFL B2', desc: 'Skor simulasi TOAFL ≥ 543 (CEFR B2)', cat: 'prep', r: 'l', prog: (p) => [p.x.sim.ar, 543] },
   { code: 'toefl_b1', ic: '🟩', name: 'TOEFL Siap B1', desc: 'Skor simulasi TOEFL ≥ 433 (CEFR B1)', cat: 'prep', r: 'r', prog: (p) => [p.x.sim.en, 433] },
   { code: 'toefl_500', ic: '🔶', name: 'TOEFL 500+', desc: 'Skor simulasi TOEFL ≥ 500', cat: 'prep', r: 'e', prog: (p) => [p.x.sim.en, 500] },
-  { code: 'toefl_b2', ic: '🟡', name: 'TOEFL B2', desc: 'Skor simulasi TOEFL ≥ 543 (CEFR B2)', cat: 'prep', r: 'l', prog: (p) => [p.x.sim.en, 543] }
+  { code: 'toefl_b2', ic: '🟡', name: 'TOEFL B2', desc: 'Skor simulasi TOEFL ≥ 543 (CEFR B2)', cat: 'prep', r: 'l', prog: (p) => [p.x.sim.en, 543] },
+  { code: 'toafl_c1', ic: '👑', name: 'TOAFL C1 · Mahir', desc: 'Skor simulasi TOAFL ≥ 620 (CEFR C1, tingkat tertinggi)', cat: 'prep', r: 'l', prog: (p) => [p.x.sim.ar, 620] },
+  { code: 'toefl_c1', ic: '🏆', name: 'TOEFL C1 · Proficient', desc: 'Skor simulasi TOEFL ≥ 620 (CEFR C1, tingkat tertinggi)', cat: 'prep', r: 'l', prog: (p) => [p.x.sim.en, 620] },
+  { code: 'prep_all', ic: '🎖️', name: 'Tuntas Persiapan', desc: 'Lulus semua set latihan TOAFL atau TOEFL (4 jenjang × 3 bagian)', cat: 'prep', r: 'e', prog: (p) => [Math.max(p.prep?.ar?.passed || 0, p.prep?.en?.passed || 0), 12] }
 ];
 TRACK_KEYS.forEach((t) => {
   t.ranks.forEach(([nm, ar], i) => {
@@ -481,7 +488,7 @@ route(/^\/prep\/(ar|en)(?:\/(map|sim|guide|about))?$/, async (lang, tab = 'map')
       <div class="lang-tabs"><button data-pl="ar" class="${isAr ? 'on' : ''}">TOAFL · Arab</button><button data-pl="en" class="${!isAr ? 'on' : ''}">TOEFL · Inggris</button></div></div>
     <div id="ppb" class="mt16"></div>`);
   $$('[data-pl]').forEach((b) => { b.onclick = () => go(`/prep/${b.dataset.pl}/${tab}`); });
-  const levels = (map.levels || []).filter((L) => L.level <= 3);
+  const levels = (map.levels || []).filter((L) => BANDS[L.level]);
   const draw = (t) => {
     tab = t; $$('[data-pp]').forEach((b) => b.classList.toggle('on', b.dataset.pp === t)); history.replaceState(null, '', `#/prep/${lang}/${t}`);
     const el = $('#ppb');
@@ -493,10 +500,10 @@ route(/^\/prep\/(ar|en)(?:\/(map|sim|guide|about))?$/, async (lang, tab = 'map')
             <a class="pset sim ${sim.ready ? '' : 'disabled'}" href="${sim.ready ? `#/sim/${lang}/${L.level}` : 'javascript:void(0)'}"><div class="row between"><span class="sic">⏱️</span>${sim.best ? cefrChip(cefrFromScore(Number(sim.best))) : ''}</div><small class="muted">Simulasi berskor</small><b>Simulasi ${E} ${esc(B.name)}</b><div class="row between mt8"><small class="muted">${Math.round((S.info?.sim_time_sec || 1800) / 60)} menit · 3 bagian</small>${sim.best ? `<b>${num(sim.best)}</b>` : ''}</div></a></div></div>`; }).join('')}</div>`;
     } else if (t === 'sim') {
       const cuts = TEST_INFO[lang].cuts.map((c) => [c[0], c[1]]).reverse();
-      el.innerHTML = `<div class="grid g3">${[1, 2, 3].map((b) => `<div class="card simcard b${b}"><div class="row between"><h3 class="mb0">Simulasi ${esc(BANDS[b].name)}</h3>${cefrChip(BANDS[b].cefr, 'Target')}</div><p class="muted" style="font-size:14px">${esc((lang === 'ar' && BANDS[b].d_ar) || BANDS[b].d)} Satu set acak dari setiap bagian (menyimak, struktur, bacaan), ${Math.round((S.info?.sim_time_sec || 1800) / 60)} menit.</p><a class="btn w100" href="#/sim/${lang}/${b}">Mulai simulasi →</a></div>`).join('')}</div>
+      el.innerHTML = `<div class="grid g2">${BAND_LIST.map((b) => `<div class="card simcard b${b}"><div class="row between"><h3 class="mb0">Simulasi ${esc(BANDS[b].name)}</h3>${cefrChip(BANDS[b].cefr, 'Target')}</div><p class="muted" style="font-size:14px">${esc((lang === 'ar' && BANDS[b].d_ar) || BANDS[b].d)} Satu set acak dari setiap bagian (menyimak, struktur, bacaan), ${Math.round((S.info?.sim_time_sec || 1800) / 60)} menit.</p><a class="btn w100" href="#/sim/${lang}/${b}">Mulai simulasi →</a></div>`).join('')}</div>
         <div class="card mt16"><div class="card-h"><h3>Perkembangan skor simulasi</h3><small>garis putus = batas CEFR (ETS · TOEFL ITP)</small></div>${trendSVG(sims.map((s) => ({ score: Number(s.extra?.total) || 0 })), { cuts, max: 677, w: 1100, h: 230 })}</div>
         <div class="card mt16"><h3>Riwayat simulasi</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Waktu</th><th>Jenjang</th>${SEC_ORDER.map((s) => `<th class="num">${esc(SECTION[s].id)}</th>`).join('')}<th class="num">Skor</th><th>CEFR</th><th></th></tr></thead><tbody>${sims.slice().reverse().map((s) => `<tr><td>${fmtDT(s.at)}</td><td>${esc(BANDS[s.level]?.name || s.level)}</td>${SEC_ORDER.map((k) => { const x = s.extra?.sections?.[k]; return `<td class="num">${x ? `${x.scaled} <small class="muted">(${x.correct}/${x.total})</small>` : '–'}</td>`; }).join('')}<td class="num"><b>${num(s.extra?.total)}</b></td><td>${s.extra?.cefr ? cefrChip(s.extra.cefr) : ''}</td><td><a class="btn ghost sm" href="#/review/${s.id}">Pembahasan</a></td></tr>`).join('') || '<tr><td colspan="8" class="empty">Belum ada simulasi.</td></tr>'}</tbody></table></div>
-        <small class="muted">Skor dihitung dari jumlah benar tiap bagian ke skala 31–68 (gaya TOEFL ITP/TOAFL), lalu total = rata-rata bagian × 10. Batas atas jenjang Dasar 500, Menengah 580, Lanjut 677. Ini prediksi latihan, bukan skor resmi.</small></div>`;
+        <small class="muted">Skor dihitung dari jumlah benar tiap bagian ke skala 31–68 (gaya TOEFL ITP/TOAFL), lalu total = rata-rata bagian × 10. Batas atas jenjang Dasar 500, Menengah 580, Lanjut 610 (B2), Mahir 677 (C1). Ini prediksi latihan, bukan skor resmi.</small></div>`;
     } else if (t === 'guide') {
       const G = PREP_GUIDE[lang];
       el.innerHTML = `<div class="grid g3">${SEC_ORDER.map((s) => `<div class="card guide"><div class="row"><span class="sic big">${SECTION[s].ic}</span><div><h3 class="mb0">${esc(SECTION[s].id)}</h3><small class="${isAr ? 'ar-inline' : 'muted'}">${esc(SECTION[s][lang])}</small></div></div>
@@ -514,7 +521,7 @@ route(/^\/prep\/(ar|en)(?:\/(map|sim|guide|about))?$/, async (lang, tab = 'map')
   $$('[data-pp]').forEach((b) => { b.onclick = () => draw(b.dataset.pp); });
   draw(['map', 'sim', 'guide', 'about'].includes(tab) ? tab : 'map');
 });
-route(/^\/sim\/(ar|en)\/([1-3])$/, (lang, lv) => practice({ p_kind: 'sim', p_lang: lang, p_level: Number(lv) }));
+route(/^\/sim\/(ar|en)\/([1-4])$/, (lang, lv) => practice({ p_kind: 'sim', p_lang: lang, p_level: Number(lv) }));
 
 // kartu hasil simulasi (dipakai halaman hasil & pembahasan)
 function simResultHTML(x, lang) {
@@ -545,7 +552,7 @@ function certAdvice(c) {
   weak.forEach((w) => out.push(`Perkuat ${esc(tip[w.skill] || w.skill)} — saat ini ${num(w.pct)}%.`));
   const other = TRACK_KEYS.find((t) => t.lang === c.lang && t.k !== k);
   if (other) out.push(`Seimbangkan dengan jalur <b>${esc(other.name)}</b> untuk lencana lintas bidang.`);
-  out.push(c.lang === 'ar' ? `Siapkan <b>TOAFL</b>: mulai simulasi jenjang ${c.level >= 5 ? 'Menengah/Lanjut' : 'Dasar'}.` : `Siapkan <b>TOEFL</b>: mulai simulasi jenjang ${c.level >= 5 ? 'Menengah/Lanjut' : 'Dasar'}.`);
+  out.push(c.lang === 'ar' ? `Siapkan <b>TOAFL</b>: mulai simulasi jenjang ${c.level >= 6 ? 'Lanjut/Mahir' : c.level >= 5 ? 'Menengah/Lanjut' : 'Dasar'}.` : `Siapkan <b>TOEFL</b>: mulai simulasi jenjang ${c.level >= 6 ? 'Lanjut/Mahir' : c.level >= 5 ? 'Menengah/Lanjut' : 'Dasar'}.`);
   return out;
 }
 function certFrontHTML(c) {

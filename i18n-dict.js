@@ -255,7 +255,7 @@ Object.assign(window.I18N_DICT.en, {
 "Peta skill": "Skill map",
 "Lihat simpul level, gelar, dan radar kemampuanmu →": "See your level nodes, titles and skill radar →",
 "Lihat peta skill": "View skill map",
-"Latihan berformat TOAFL dan TOEFL ITP per jenjang (A2 · B1 · B2), materi strategi, dan simulasi berskor 310–677.": "TOAFL and TOEFL ITP-style practice by band (A2 · B1 · B2), strategy guides, and scored simulations on a 310–677 scale.",
+"Latihan berformat TOAFL dan TOEFL ITP per jenjang sampai tingkat tertinggi (A2 · B1 · B2 · C1), materi strategi, dan simulasi berskor 310–677.": "TOAFL and TOEFL ITP-style practice by band up to the highest level (A2 · B1 · B2 · C1), strategy guides, and scored simulations on a 310–677 scale.",
 "Rata-rata": "Average",
 "🎓 Sertifikat": "🎓 Certificates",
 "Sertifikat": "Certificates",
@@ -303,7 +303,7 @@ Object.assign(window.I18N_DICT.en, {
 "Lanjut": "Advanced",
 "Setara TOEFL ITP Level 2 / TOEFL Junior. Target skor 343–432.": "Comparable to TOEFL ITP Level 2 / TOEFL Junior. Target score 343–432.",
 "Setara TOEFL ITP Level 1 bagian bawah. Target skor 433–542.": "Comparable to the lower range of TOEFL ITP Level 1. Target score 433–542.",
-"Setara TOEFL ITP Level 1 bagian atas. Target skor 543 ke atas.": "Comparable to the upper range of TOEFL ITP Level 1. Target score 543 and above.",
+"Setara TOEFL ITP Level 1 tingkat B2. Target skor 543–619.": "Comparable to TOEFL ITP Level 1 at B2. Target score 543–619.",
 "Menyelesaikan Imla' Roqmi atau Dictation pertama": "Finish your first Imla' or Dictation",
 "Berlatih bahasa Arab dan Inggris": "Practise both Arabic and English",
 "Nilai 100 di Imla' Roqmi atau Dictation": "Score 100 in Imla' or Dictation",
@@ -429,7 +429,7 @@ Object.assign(window.I18N_DICT.en, {
 "Atur waktu: ± 1 menit per soal.": "Pace yourself: about 1 minute per question.",
 "Pekan 1–2: kuasai jenjang Dasar (A2) — targetkan nilai ≥ 75 di ketiga set.": "Weeks 1–2: master the Basic band (A2) — aim for ≥ 75 on all three sets.",
 "Pekan 3–4: jenjang Menengah (B1) — fokus pada pola struktur yang sering salah.": "Weeks 3–4: Intermediate band (B1) — focus on frequently missed structure patterns.",
-"Pekan 5+: jenjang Lanjut (B2) dan simulasi berkala; bandingkan skor tiap pekan.": "Week 5+: Advanced band (B2) and regular simulations; compare your score each week.",
+"Pekan 5–6: jenjang Lanjut (B2) dan simulasi berkala; bandingkan skor tiap pekan.": "Weeks 5–6: Advanced band (B2) and regular simulations; compare your score each week.",
 "Hubungkan dengan jalur utama: Listening dan Digital Dictation melatih bagian menyimak; stage tarkib/kalimat serupa melatih struktur.": "Link it to the main tracks: Listening and Digital Dictation train the listening section; tarkib/similar-sentence stages train structure.",
 "Huruf & harakat yang sering dicari": "Hard-to-find letters & vowel marks",
 "arahkan kursor ke tip untuk melihat letak tombolnya": "hover over a tip to see where the key is",
@@ -454,7 +454,7 @@ Object.assign(window.I18N_DICT.ar, {
 "Peta skill": "خريطة المهارات",
 "Lihat simpul level, gelar, dan radar kemampuanmu →": "شاهِد عُقَد المستويات وألقابك ورادار مهاراتك ←",
 "Lihat peta skill": "عرض خريطة المهارات",
-"Latihan berformat TOAFL dan TOEFL ITP per jenjang (A2 · B1 · B2), materi strategi, dan simulasi berskor 310–677.": "تدريبات بنمط توافل وتوفل ITP لكل مستوى (A2 · B1 · B2)، وإرشادات استراتيجية، واختبارات محاكاة بدرجات 310–677.",
+"Latihan berformat TOAFL dan TOEFL ITP per jenjang sampai tingkat tertinggi (A2 · B1 · B2 · C1), materi strategi, dan simulasi berskor 310–677.": "تدريبات بنمط توافل وتوفل ITP لكل مستوى حتى أعلى درجة (A2 · B1 · B2 · C1)، وإرشادات استراتيجية، واختبارات محاكاة بدرجات 310–677.",
 "Rata-rata": "المعدّل",
 "🎓 Sertifikat": "🎓 الشهادات",
 "Sertifikat": "الشهادات",
@@ -502,7 +502,7 @@ Object.assign(window.I18N_DICT.ar, {
 "Lanjut": "المتقدم",
 "Setara TOEFL ITP Level 2 / TOEFL Junior. Target skor 343–432.": "يعادل TOEFL ITP المستوى 2 / TOEFL Junior. الدرجة المستهدفة 343–432.",
 "Setara TOEFL ITP Level 1 bagian bawah. Target skor 433–542.": "يعادل الجزء الأدنى من TOEFL ITP المستوى 1. الدرجة المستهدفة 433–542.",
-"Setara TOEFL ITP Level 1 bagian atas. Target skor 543 ke atas.": "يعادل الجزء الأعلى من TOEFL ITP المستوى 1. الدرجة المستهدفة 543 فما فوق.",
+"Setara TOEFL ITP Level 1 tingkat B2. Target skor 543–619.": "يعادل TOEFL ITP المستوى 1 في درجة B2. الدرجة المستهدفة 543–619.",
 "Menyelesaikan Imla' Roqmi atau Dictation pertama": "أنهِ أول إملاء رقمي أو إملاء إنجليزي",
 "Berlatih bahasa Arab dan Inggris": "تدرَّب على العربية والإنجليزية",
 "Nilai 100 di Imla' Roqmi atau Dictation": "درجة 100 في الإملاء",
@@ -628,7 +628,7 @@ Object.assign(window.I18N_DICT.ar, {
 "Atur waktu: ± 1 menit per soal.": "نظِّم وقتك: دقيقة واحدة تقريبًا لكل سؤال.",
 "Pekan 1–2: kuasai jenjang Dasar (A2) — targetkan nilai ≥ 75 di ketiga set.": "الأسبوعان 1–2: أتقن المستوى الأساسي (A2) — استهدف 75 فأكثر في المجموعات الثلاث.",
 "Pekan 3–4: jenjang Menengah (B1) — fokus pada pola struktur yang sering salah.": "الأسبوعان 3–4: المستوى المتوسط (B1) — ركِّز على التراكيب التي يكثر فيها الخطأ.",
-"Pekan 5+: jenjang Lanjut (B2) dan simulasi berkala; bandingkan skor tiap pekan.": "الأسبوع 5 فما بعده: المستوى المتقدم (B2) ومحاكاة منتظمة؛ قارن درجاتك أسبوعيًّا.",
+"Pekan 5–6: jenjang Lanjut (B2) dan simulasi berkala; bandingkan skor tiap pekan.": "الأسبوعان 5–6: المستوى المتقدم (B2) ومحاكاة منتظمة؛ قارن درجاتك أسبوعيًّا.",
 "Hubungkan dengan jalur utama: Listening dan Digital Dictation melatih bagian menyimak; stage tarkib/kalimat serupa melatih struktur.": "اربطه بالمسارات الأساسية: الاستماع والإملاء يدرّبان قسم فهم المسموع، ومراحل التراكيب والجمل المتشابهة تدرّب قسم التراكيب.",
 "Huruf & harakat yang sering dicari": "الحروف والحركات التي يكثر البحث عنها",
 "arahkan kursor ke tip untuk melihat letak tombolnya": "مرِّر المؤشر على التلميح لترى موضع الزر",
@@ -747,7 +747,7 @@ Object.assign(window.I18N_DICT.en, {
 "Baca 1 paragraf sehari dari kitab/majalah Arab sederhana; garis bawahi 5 kata baru dan tentukan akarnya.": "Read one paragraph a day from a simple Arabic book/magazine; underline 5 new words and find their roots.",
 "Pekan 1–2: jenjang Dasar (A2) — tarakib dasar: naʿt, idhafah, jar-majrur.": "Weeks 1–2: Basic band (A2) — basic structures: adjectives, idafah, prepositional phrases.",
 "Pekan 3–4: jenjang Menengah (B1) — kana/inna, nawashib & jawazim, ‘adad.": "Weeks 3–4: Intermediate band (B1) — kana/inna, subjunctive & jussive particles, numbers.",
-"Pekan 5+: jenjang Lanjut (B2) — hal, tamyiz, majhul; simulasi TOAFL berkala.": "Week 5+: Advanced band (B2) — hal, tamyiz, passive; regular TOAFL simulations.",
+"Pekan 5–6: jenjang Lanjut (B2) — hal, tamyiz, majhul; simulasi TOAFL berkala.": "Weeks 5–6: Advanced band (B2) — hal, tamyiz, passive; regular TOAFL simulations.",
 "Di akhir kata setelah alif: سَمَاء": "At the end of a word after alif: سَمَاء",
 "Hamzah berharakat kasrah: إِسْلَام": "Hamzah with kasrah: إِسْلَام",
 "Ketik hurufnya dulu, lalu Shift + `": "Type the letter first, then Shift + `",
@@ -765,7 +765,7 @@ Object.assign(window.I18N_DICT.en, {
 "Menengah · Threshold": "Intermediate · Threshold",
 "Menengah atas · Vantage": "Upper intermediate · Vantage",
 "Mahir · Effective": "Advanced · Effective",
-"Skor dihitung dari jumlah benar tiap bagian ke skala 31–68 (gaya TOEFL ITP/TOAFL), lalu total = rata-rata bagian × 10. Batas atas jenjang Dasar 500, Menengah 580, Lanjut 677. Ini prediksi latihan, bukan skor resmi.": "Each section's correct answers are converted to a 31–68 scale (TOEFL ITP/TOAFL style), then total = section average × 10. Band ceilings: Basic 500, Intermediate 580, Advanced 677. This is a practice prediction, not an official score.",
+"Skor dihitung dari jumlah benar tiap bagian ke skala 31–68 (gaya TOEFL ITP/TOAFL), lalu total = rata-rata bagian × 10. Batas atas jenjang Dasar 500, Menengah 580, Lanjut 610 (B2), Mahir 677 (C1). Ini prediksi latihan, bukan skor resmi.": "Each section's correct answers are converted to a 31–68 scale (TOEFL ITP/TOAFL style), then total = section average × 10. Band ceilings: Basic 500, Intermediate 580, Advanced 610 (B2), Proficient 677 (C1). This is a practice prediction, not an official score.",
 "Sumber: ETS (TOEFL ITP test content & CEFR mapping study; TOEFL Junior scoring; TOEFL iBT score scale 2026), Council of Europe (CEFR), ACTFL Proficiency Guidelines, Pusat Pengembangan Bahasa UIN Syarif Hidayatullah Jakarta, dan kajian TOAFL di jurnal PTKIN.": "Sources: ETS (TOEFL ITP test content & CEFR mapping study; TOEFL Junior scoring; TOEFL iBT score scale 2026), Council of Europe (CEFR), ACTFL Proficiency Guidelines, the Language Development Centre of UIN Syarif Hidayatullah Jakarta, and TOAFL studies in Indonesian Islamic university journals."
 });
 Object.assign(window.I18N_DICT.ar, {
@@ -838,7 +838,7 @@ Object.assign(window.I18N_DICT.ar, {
 "Baca 1 paragraf sehari dari kitab/majalah Arab sederhana; garis bawahi 5 kata baru dan tentukan akarnya.": "اقرأ فقرة يوميًّا من كتاب أو مجلة عربية سهلة، وضع خطًّا تحت 5 كلمات جديدة وحدِّد جذورها.",
 "Pekan 1–2: jenjang Dasar (A2) — tarakib dasar: naʿt, idhafah, jar-majrur.": "الأسبوعان 1–2: المستوى الأساسي (A2) — التراكيب الأساسية: النعت، والإضافة، والجار والمجرور.",
 "Pekan 3–4: jenjang Menengah (B1) — kana/inna, nawashib & jawazim, ‘adad.": "الأسبوعان 3–4: المستوى المتوسط (B1) — كان وإنّ، والنواصب والجوازم، والعدد.",
-"Pekan 5+: jenjang Lanjut (B2) — hal, tamyiz, majhul; simulasi TOAFL berkala.": "الأسبوع 5 فما بعده: المستوى المتقدم (B2) — الحال، والتمييز، والمبني للمجهول؛ ومحاكاة توافل منتظمة.",
+"Pekan 5–6: jenjang Lanjut (B2) — hal, tamyiz, majhul; simulasi TOAFL berkala.": "الأسبوعان 5–6: المستوى المتقدم (B2) — الحال، والتمييز، والمبني للمجهول؛ ومحاكاة توافل منتظمة.",
 "Di akhir kata setelah alif: سَمَاء": "في آخر الكلمة بعد الألف: سَمَاء",
 "Hamzah berharakat kasrah: إِسْلَام": "همزة مكسورة: إِسْلَام",
 "Ketik hurufnya dulu, lalu Shift + `": "اكتب الحرف أولًا ثم Shift + `",
@@ -856,14 +856,18 @@ Object.assign(window.I18N_DICT.ar, {
 "Menengah · Threshold": "متوسط · Threshold",
 "Menengah atas · Vantage": "فوق المتوسط · Vantage",
 "Mahir · Effective": "متقدم · Effective",
-"Skor dihitung dari jumlah benar tiap bagian ke skala 31–68 (gaya TOEFL ITP/TOAFL), lalu total = rata-rata bagian × 10. Batas atas jenjang Dasar 500, Menengah 580, Lanjut 677. Ini prediksi latihan, bukan skor resmi.": "تُحوَّل الإجابات الصحيحة في كل قسم إلى مقياس 31–68 (على نمط TOEFL ITP وتوافل)، ثم المجموع = متوسط الأقسام × 10. الحد الأعلى: الأساسي 500، المتوسط 580، المتقدم 677. هذه درجة تدريبية تقديرية وليست رسمية.",
+"Skor dihitung dari jumlah benar tiap bagian ke skala 31–68 (gaya TOEFL ITP/TOAFL), lalu total = rata-rata bagian × 10. Batas atas jenjang Dasar 500, Menengah 580, Lanjut 610 (B2), Mahir 677 (C1). Ini prediksi latihan, bukan skor resmi.": "تُحوَّل الإجابات الصحيحة في كل قسم إلى مقياس 31–68 (على نمط TOEFL ITP وتوافل)، ثم المجموع = متوسط الأقسام × 10. الحد الأعلى: الأساسي 500، المتوسط 580، المتقدم 610 (B2)، المتميز 677 (C1). هذه درجة تدريبية تقديرية وليست رسمية.",
 "Sumber: ETS (TOEFL ITP test content & CEFR mapping study; TOEFL Junior scoring; TOEFL iBT score scale 2026), Council of Europe (CEFR), ACTFL Proficiency Guidelines, Pusat Pengembangan Bahasa UIN Syarif Hidayatullah Jakarta, dan kajian TOAFL di jurnal PTKIN.": "المصادر: ETS (محتوى TOEFL ITP ودراسة مقابلته بـ CEFR؛ تقدير TOEFL Junior؛ مقياس TOEFL iBT 2026)، ومجلس أوروبا (CEFR)، وإرشادات ACTFL، ومركز تطوير اللغة بجامعة شريف هداية الله الإسلامية بجاكرتا، ودراسات توافل في مجلات الجامعات الإسلامية الإندونيسية."
 });
 window.I18N_PATTERNS.en.unshift([/^(.+?) Satu set acak dari setiap bagian \(menyimak, struktur, bacaan\), (\d+) menit\.$/, (m, t) => "" + t(m[1]) + " One random set from each part (listening, structure, reading), " + m[2] + " minutes."]);
 window.I18N_PATTERNS.ar.unshift([/^(.+?) Satu set acak dari setiap bagian \(menyimak, struktur, bacaan\), (\d+) menit\.$/, (m, t) => "" + t(m[1]) + " مجموعة عشوائية من كل قسم (فهم المسموع، التراكيب، فهم المقروء)، " + m[2] + " دقيقة."]);
 window.I18N_PATTERNS.en.unshift([/^di bawah (\d+) per bagian$/, 'below $1 per section'], [/^(.+) per bagian$/, '$1 per section']);
 window.I18N_PATTERNS.ar.unshift([/^di bawah (\d+) per bagian$/, 'أقل من $1 لكل قسم'], [/^(.+) per bagian$/, '$1 لكل قسم']);
-Object.assign(window.I18N_DICT.en, {"Simakan sehari-hari dan tarakib dasar. Target skor 343–432; standar lulus S1 UIN Jakarta (375–400) ada di jenjang ini.": "Everyday listening and basic structures. Target score 343–432; the UIN Jakarta bachelor's pass mark (375–400) falls in this band.", "Dialog panjang, ceramah pendek, kana/inna, nawashib & jawazim. Target skor 433–542, di atas standar S2 UIN Jakarta (450).": "Long dialogues, short talks, kana/inna, subjunctive & jussive particles. Target score 433–542, above the UIN Jakarta master's standard (450).", "Ceramah akademik, teks argumentatif, dan i‘rab lanjut. Target skor 543 ke atas.": "Academic lectures, argumentative texts and advanced i‘rab. Target score 543 and above."});
-Object.assign(window.I18N_DICT.ar, {"Simakan sehari-hari dan tarakib dasar. Target skor 343–432; standar lulus S1 UIN Jakarta (375–400) ada di jenjang ini.": "استماعٌ يوميٌّ وتراكيبُ أساسية. الدرجة المستهدفة 343–432، ويقع فيها حدّ النجاح للبكالوريوس بجامعة جاكرتا (375–400).", "Dialog panjang, ceramah pendek, kana/inna, nawashib & jawazim. Target skor 433–542, di atas standar S2 UIN Jakarta (450).": "حواراتٌ طويلة ومحاضراتٌ قصيرة، وكان وإنّ، والنواصب والجوازم. الدرجة المستهدفة 433–542، فوق معيار الماجستير بجامعة جاكرتا (450).", "Ceramah akademik, teks argumentatif, dan i‘rab lanjut. Target skor 543 ke atas.": "محاضراتٌ أكاديمية ونصوصٌ حِجاجية وإعرابٌ متقدّم. الدرجة المستهدفة 543 فما فوق."});
+Object.assign(window.I18N_DICT.en, {"Simakan sehari-hari dan tarakib dasar. Target skor 343–432; standar lulus S1 UIN Jakarta (375–400) ada di jenjang ini.": "Everyday listening and basic structures. Target score 343–432; the UIN Jakarta bachelor's pass mark (375–400) falls in this band.", "Dialog panjang, ceramah pendek, kana/inna, nawashib & jawazim. Target skor 433–542, di atas standar S2 UIN Jakarta (450).": "Long dialogues, short talks, kana/inna, subjunctive & jussive particles. Target score 433–542, above the UIN Jakarta master's standard (450).", "Ceramah akademik, teks argumentatif, dan i‘rab lanjut. Target skor 543–619.": "Academic lectures, argumentative texts and advanced i‘rab. Target score 543–619."});
+Object.assign(window.I18N_DICT.ar, {"Simakan sehari-hari dan tarakib dasar. Target skor 343–432; standar lulus S1 UIN Jakarta (375–400) ada di jenjang ini.": "استماعٌ يوميٌّ وتراكيبُ أساسية. الدرجة المستهدفة 343–432، ويقع فيها حدّ النجاح للبكالوريوس بجامعة جاكرتا (375–400).", "Dialog panjang, ceramah pendek, kana/inna, nawashib & jawazim. Target skor 433–542, di atas standar S2 UIN Jakarta (450).": "حواراتٌ طويلة ومحاضراتٌ قصيرة، وكان وإنّ، والنواصب والجوازم. الدرجة المستهدفة 433–542، فوق معيار الماجستير بجامعة جاكرتا (450).", "Ceramah akademik, teks argumentatif, dan i‘rab lanjut. Target skor 543–619.": "محاضراتٌ أكاديمية ونصوصٌ حِجاجية وإعرابٌ متقدّم. الدرجة المستهدفة 543–619."});
 window.I18N_PATTERNS.en.unshift([/^Simulasi (Dasar|Menengah|Lanjut)$/, (m, t) => t(m[1]) + ' simulation'], [/^Simulasi (TOAFL|TOEFL) (Dasar|Menengah|Lanjut)$/, (m, t) => m[1] + ' simulation · ' + t(m[2])]);
 window.I18N_PATTERNS.ar.unshift([/^Simulasi (Dasar|Menengah|Lanjut)$/, (m, t) => 'محاكاة المستوى ' + t(m[1])], [/^Simulasi (TOAFL|TOEFL) (Dasar|Menengah|Lanjut)$/, (m, t) => 'محاكاة ' + (m[1] === 'TOAFL' ? 'توافل' : 'توفل') + ' · ' + t(m[2])]);
+Object.assign(window.I18N_DICT.en, {"Mahir": "Proficient", "Tingkat tertinggi TOEFL ITP (C1). Target skor 620–677.": "Highest level of TOEFL ITP (C1). Target score 620–677.", "Diskusi ilmiah, teks turats & akademik, uslub nahwu tingkat tinggi. Target skor 620–677, puncak skala TOAFL.": "Scholarly discussions, classical and academic texts, advanced grammatical styles. Target score 620–677, the top of the TOAFL scale.", "Level tertinggi yang diukur TOEFL ITP Level 1 adalah C1 (skor 620–677). Level C2 tidak dipetakan untuk TOEFL ITP; untuk membuktikan C2 dipakai TOEFL iBT (skor 6).": "The highest level measured by TOEFL ITP Level 1 is C1 (scores 620–677). C2 is not mapped for TOEFL ITP; C2 is shown through TOEFL iBT (score 6).", "Skala TOAFL gaya PBT berpuncak di ± 677. Jenjang Mahir di aplikasi ini melatih rentang tertinggi (620–677, setara C1).": "The PBT-style TOAFL scale peaks at about 677. The Proficient band in this app trains the top range (620–677, equivalent to C1).", "Pekan 7+: jenjang Mahir (C1) — kuliah panjang, teks akademik berlapis, dan inversi/subjunctive; targetkan simulasi ≥ 620.": "Week 7+: Proficient band (C1) — long lectures, layered academic texts, inversion/subjunctive; aim for a simulation score ≥ 620.", "Pekan 7+: jenjang Mahir (C1) — la nafiyah lil-jins, istitsna’, ta‘ajjub, al-asma’ al-khamsah, teks turats; targetkan simulasi ≥ 620.": "Week 7+: Proficient band (C1) — lā of absolute negation, exception, exclamation, the five nouns, classical texts; aim for a simulation score ≥ 620.", "TOAFL C1 · Mahir": "TOAFL C1 · Proficient", "TOEFL C1 · Proficient": "TOEFL C1 · Proficient", "Skor simulasi TOAFL ≥ 620 (CEFR C1, tingkat tertinggi)": "TOAFL simulation score ≥ 620 (CEFR C1, highest level)", "Skor simulasi TOEFL ≥ 620 (CEFR C1, tingkat tertinggi)": "TOEFL simulation score ≥ 620 (CEFR C1, highest level)", "Tuntas Persiapan": "Fully Prepared", "Lulus semua set latihan TOAFL atau TOEFL (4 jenjang × 3 bagian)": "Pass every TOAFL or TOEFL practice set (4 bands × 3 parts)"});
+Object.assign(window.I18N_DICT.ar, {"Mahir": "المتميز", "Tingkat tertinggi TOEFL ITP (C1). Target skor 620–677.": "أعلى مستوى في TOEFL ITP (C1). الدرجة المستهدفة 620–677.", "Diskusi ilmiah, teks turats & akademik, uslub nahwu tingkat tinggi. Target skor 620–677, puncak skala TOAFL.": "نقاشاتٌ علمية ونصوصٌ تراثية وأكاديمية وأساليبُ نحوية عالية. الدرجة المستهدفة 620–677، قمّة مقياس توافل.", "Level tertinggi yang diukur TOEFL ITP Level 1 adalah C1 (skor 620–677). Level C2 tidak dipetakan untuk TOEFL ITP; untuk membuktikan C2 dipakai TOEFL iBT (skor 6).": "أعلى مستوى يقيسه TOEFL ITP المستوى 1 هو C1 (درجة 620–677). ولا يُقابَل C2 في TOEFL ITP، وإنما يُثبَت باختبار TOEFL iBT (درجة 6).", "Skala TOAFL gaya PBT berpuncak di ± 677. Jenjang Mahir di aplikasi ini melatih rentang tertinggi (620–677, setara C1).": "يبلغ مقياس توافل على نمط الاختبار الورقي نحو 677. ويُدرِّب المستوى المتميز في هذا التطبيق على أعلى نطاق (620–677، ما يعادل C1).", "Pekan 7+: jenjang Mahir (C1) — kuliah panjang, teks akademik berlapis, dan inversi/subjunctive; targetkan simulasi ≥ 620.": "الأسبوع 7 فما بعده: المستوى المتميز (C1) — محاضرات طويلة ونصوص أكاديمية مركّبة والقلب وصيغة الطلب؛ استهدف 620 فأكثر في المحاكاة.", "Pekan 7+: jenjang Mahir (C1) — la nafiyah lil-jins, istitsna’, ta‘ajjub, al-asma’ al-khamsah, teks turats; targetkan simulasi ≥ 620.": "الأسبوع 7 فما بعده: المستوى المتميز (C1) — لا النافية للجنس، والاستثناء، والتعجب، والأسماء الخمسة، والنصوص التراثية؛ استهدف 620 فأكثر في المحاكاة.", "TOAFL C1 · Mahir": "توافل C1 · متميز", "TOEFL C1 · Proficient": "توفل C1 · متميز", "Skor simulasi TOAFL ≥ 620 (CEFR C1, tingkat tertinggi)": "درجة محاكاة توافل 620 فأكثر (CEFR C1، أعلى مستوى)", "Skor simulasi TOEFL ≥ 620 (CEFR C1, tingkat tertinggi)": "درجة محاكاة توفل 620 فأكثر (CEFR C1، أعلى مستوى)", "Tuntas Persiapan": "اكتمال الاستعداد", "Lulus semua set latihan TOAFL atau TOEFL (4 jenjang × 3 bagian)": "اجتز جميع مجموعات تدريب توافل أو توفل (4 مستويات × 3 أقسام)"});
+window.I18N_PATTERNS.en.unshift([/^Simulasi (TOAFL|TOEFL) Mahir$/, (m) => m[1] + ' simulation · Proficient'], [/^Simulasi Mahir$/, 'Proficient simulation'], [/^Jenjang (Dasar|Menengah|Lanjut|Mahir)$/, (m, t) => t(m[1]) + ' band']);
+window.I18N_PATTERNS.ar.unshift([/^Simulasi (TOAFL|TOEFL) Mahir$/, (m) => 'محاكاة ' + (m[1] === 'TOAFL' ? 'توافل' : 'توفل') + ' · المتميز'], [/^Simulasi Mahir$/, 'محاكاة المستوى المتميز'], [/^Jenjang (Dasar|Menengah|Lanjut|Mahir)$/, (m, t) => 'المستوى ' + t(m[1])]);
