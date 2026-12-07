@@ -26,7 +26,7 @@ function admShell(active, title, inner, actions = '') {
   ];
   app.innerHTML = `<div class="adm"><aside class="side">${brandHTML('#/admin/dashboard')}
     ${L.map((x) => x[0] === 'sec' ? `<div class="sec">${x[1]}</div>` : `<a class="it ${active === x[0] ? 'on' : ''}" href="#/admin/${x[0]}"><span>${x[1]}</span>${x[2]}</a>`).join('')}
-    <div class="sec">Lainnya</div><a class="it" href="javascript:void(0)" id="admPrev"><span>👁️</span>Pratinjau sebagai santri ↗</a><a class="it" href="#/login" target="_blank"><span>🧑‍🎓</span>Halaman masuk santri ↗</a></aside>
+    <div class="sec">Lainnya</div><a class="it" href="javascript:void(0)" id="admPrev"><span>👁️</span>Pratinjau sebagai santri ↗</a><a class="it" href="#/login" target="_blank"><span>🧑‍🎓</span>Halaman masuk santri ↗</a><a class="it" href="#" data-install><span>📲</span>Pasang aplikasi</a></aside>
     <div class="adm-main"><div class="adm-top"><h3 style="margin:0">${esc(title)}</h3><span class="spacer"></span><span class="no-print row">${actions}</span><span class="chip ${isAdmin() ? 'dark' : ''}">${S.adm?.role === 'admin' ? 'Admin' : 'Guru'}</span><b style="font-size:14px">${esc(S.adm?.full_name || '')}</b><button class="btn ghost sm" id="admOut">Keluar</button></div>
     <div class="adm-body">${inner}</div></div></div>`;
   $('#admPrev').onclick = async () => { const w = window.open('about:blank', '_blank'); try { const r = await admRpc('lab_admin_student_session'); w.location.href = `${location.pathname}#/preview/${r.token}`; } catch (e) { w.close(); handleErr(e); } };

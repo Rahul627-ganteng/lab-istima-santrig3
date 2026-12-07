@@ -772,3 +772,14 @@ button.pchip.s{background:#fff;font-weight:500;font-size:12.5px}
 .pg-item img{width:110px;height:110px;border-radius:50%;object-fit:cover;background:var(--b50)}
 .pg-item b{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:760px){.pedit{grid-template-columns:1fr}.pabout-g{grid-template-columns:1fr}.avgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* ---------- aplikasi terpasang (PWA) ---------- */
+.icard{display:flex;align-items:center;gap:12px;margin-top:22px;padding:12px 14px;border-radius:16px;background:var(--b50);border:1px dashed var(--b200)}
+.icard img{border-radius:12px;flex:0 0 48px;box-shadow:var(--sh-sm)}
+.icard div{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.icard b{font-size:14px;color:var(--b900)}.icard small{font-size:12.5px;color:var(--ink2);line-height:1.4}
+.ibtn{font-size:17px;padding:6px 10px;line-height:1}
+.standalone [data-install],.standalone [data-install-wrap],.installed [data-install],.installed [data-install-wrap]{display:none!important}
+.iguide .ig-head{display:flex;align-items:center;gap:14px;margin-bottom:12px}.iguide .ig-head img{border-radius:16px;box-shadow:var(--sh-sm)}
+.iguide .ig-head div{display:flex;flex-direction:column}.iguide .ig-head b{font-size:17px;color:var(--b900)}
+.iguide ol{margin:6px 0 12px;padding-left:22px;display:flex;flex-direction:column;gap:8px;line-height:1.5}
+@media (max-width:760px){.ibtn{padding:5px 8px}}
+@media (max-width:480px){.icard{flex-wrap:wrap}.icard div{flex:1 1 180px}.icard .btn{width:100%;justify-content:center}}

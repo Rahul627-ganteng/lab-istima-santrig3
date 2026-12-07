@@ -93,9 +93,9 @@ const fmtQ = (s) => esc(s).replace(/\[\[([A-Dأبجد]):(.+?)\]\]/g, '<u class="
 const starsHTML = (n, big) => `<span class="${big ? 'bigstars' : 'stars'}">${[1, 2, 3].map((i) => `<span class="${i <= (n || 0) ? 'on' : ''}">★</span>`).join('')}</span>`;
 const LOGO = `<svg class="brand-mark" viewBox="0 0 128 128" aria-hidden="true"><defs><linearGradient id="lgM_gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE48F"/><stop offset="1" stop-color="#F5A90A"/></linearGradient><linearGradient id="lgM_nv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F74F0"/><stop offset="1" stop-color="#0B2A5B"/></linearGradient></defs><circle cx="64" cy="64" r="60" fill="#EAF2FF"/>
 <path d="M30 24 H70 A16 16 0 0 1 86 40 V62 A16 16 0 0 1 70 78 H44 L28 92 L31 78 A16 16 0 0 1 14 62 V40 A16 16 0 0 1 30 24 Z" fill="url(#lgM_nv)"/>
-<text x="44" y="60" text-anchor="middle" font-family="Noto Naskh Arabic, serif" font-weight="700" font-size="40" fill="#fff">ع</text>
+<path transform="translate(31.920 60) scale(0.04000 -0.04000)" d="M367 -301Q289 -301 232.0 -273.0Q175 -245 144.0 -193.0Q113 -141 113 -71Q113 37 188 118Q156 133 131.5 157.5Q107 182 95 209Q83 236 83 261Q83 291 94.5 325.5Q106 360 126.5 391.5Q147 423 172 444Q209 475 250 475Q285 475 323.0 452.0Q361 429 402 382L381 342Q351 354 325.0 359.5Q299 365 276 365Q241 365 213.5 357.5Q186 350 154 333Q157 279 190.5 243.0Q224 207 281 193Q325 219 373.0 240.5Q421 262 475 280Q486 264 486 229Q486 208 477.5 191.5Q469 175 450 162Q442 156 424.0 147.5Q406 139 379 128Q292 94 249.0 66.0Q206 38 185 5Q175 -11 169.5 -29.0Q164 -47 164 -65Q164 -122 216.5 -154.0Q269 -186 369 -186Q389 -186 410.0 -184.5Q431 -183 453 -180Q474 -177 511.0 -169.5Q548 -162 600 -150L613 -192Q527 -245 462.5 -273.0Q398 -301 367 -301Z" fill="#fff"/>
 <path d="M62 52 H98 A15 15 0 0 1 113 67 V86 A15 15 0 0 1 98 101 H96 L99 114 L84 101 H62 A15 15 0 0 1 47 86 V67 A15 15 0 0 1 62 52 Z" fill="url(#lgM_gd)" stroke="#EAF2FF" stroke-width="4"/>
-<text x="80" y="94" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-weight="800" font-size="38" fill="#0B2A5B">A</text></svg>`;
+<path transform="translate(66.092 94) scale(0.03800 -0.03800)" d="M11 0 263 745H469L721 0H552L502 152H229L179 0ZM272 287H459L345 639H387Z" fill="#0B2A5B"/></svg>`;
 const WAVE = `<svg class="wave" viewBox="0 0 340 120" aria-hidden="true"><g fill="#fff">${Array.from({ length: 28 }, (_, i) => { const h = 18 + Math.round(Math.abs(Math.sin(i * 0.7)) * 90); return `<rect x="${i * 12}" y="${120 - h}" width="7" height="${h}" rx="3.5"/>`; }).join('')}</g></svg>`;
 const brandHTML = (to = '#/') => `<a class="brand" href="${to}">${LOGO}<span class="brand-txt"><b>${esc(S.info?.app_name || 'Language Laboratory')}</b><span>Lab. Bahasa · <bdi style="white-space:nowrap">مختبر اللغةِ</bdi></span></span></a>`;
 
@@ -272,7 +272,7 @@ function shell(active, inner) {
   app.innerHTML = `<header class="topbar"><div class="topbar-in">${brandHTML('#/')}
     <nav class="nav">${nav.map(([k, href, t]) => `<a href="${href}" class="${active === k ? 'on' : ''}">${t}</a>`).join('')}</nav>
     <span class="spacer"></span>
-    ${langPicker()}
+    ${installIconBtn()}${langPicker()}
     ${me ? `<div class="userchip"><span class="xp">${num(me.xp)} XP</span><span class="uname"><b style="font-size:13px">${esc(firstName(me.full_name))}</b> <small>· ${esc(shortWho(me))}</small></span><a href="#/profile" title="Profil saya" style="display:flex">${avatarHTML(me.profile, me.full_name)}</a></div><button class="btn ghost sm" id="btnOut">Keluar</button>` : ''}
   </div></header>${me && me.kind === 'admin' ? `<div class="previewbar">👁️ ${T('Mode pratinjau admin: semua level terbuka. Nilai di akun ini tidak masuk laporan.')}</div>` : ''}<main class="page">${inner}</main><div class="foot">${esc(S.info?.institution || '')} · ${T('Materi bersumber dari Al Jazeera Learning Arabic, VOA Learning English, dan tim Laboratorium Bahasa (sumber tercantum di setiap stage).')}</div>`;
   const b = $('#btnOut'); if (b) b.onclick = logoutStudent;
@@ -308,7 +308,7 @@ route(/^\/login(?:\/(santri|guru|umum|daftar))?$/, async (tab) => {
     <section class="login-main"><div class="login-box">
       <div class="row between mb16"><span></span>${langPicker()}</div>
       <div class="lang-tabs w100 mb16" id="ltabs"><button data-t="santri">Santri</button><button data-t="guru">Guru</button><button data-t="umum">Umum</button></div>
-      <div id="lbox"></div></div></section>
+      <div id="lbox"></div>${installCardHTML()}</div></section>
   </div>`;
   bindLangPicker();
   const box = $('#lbox');
