@@ -18,25 +18,45 @@ const toLocalInput = (d) => { if (!d) return ''; const x = new Date(d); const p 
 
 function admShell(active, title, inner, actions = '') {
   const L = [
-    ['sec', 'Ringkasan'], ['dashboard', '📊', 'Dashboard'],
+    ['sec', 'Ringkasan'], ['dashboard', '📊', 'Dashboard'], ['progress', '📈', 'Perkembangan santri'],
     ['sec', 'Peserta'], ['students', '👥', 'Santri, guru & umum'], ['rombel', '🏫', 'Rekap rombel'], ['photos', '🖼️', 'Foto profil'], ['waves', '🗂️', 'Gelombang & kursus'], ['schedules', '📅', 'Jadwal latihan'],
     ['sec', 'Materi'], ['materials', '🎬', 'Materi & soal'], ['voices', '🔊', 'Suara ElevenLabs'],
     ['sec', 'Penilaian'], ['review', '✍️', 'Koreksi esai'], ['scores', '📝', 'Nilai'], ['reports', '📑', 'Laporan & evaluasi'], ['certificates', '🎓', 'Sertifikat'], ['export', '⬇️', 'Ekspor semua data'],
     ['sec', 'Sistem'], ['settings', '⚙️', 'Pengaturan']
   ];
-  app.innerHTML = `<div class="adm"><aside class="side">${brandHTML('#/admin/dashboard')}
+  const TABS = [['dashboard', '📊', 'Dashboard'], ['progress', '📈', 'Perkembangan'], ['students', '👥', 'Santri'], ['rombel', '🏫', 'Rombel']];
+  const nm = S.adm?.full_name || ''; const role = S.adm?.role === 'admin' ? 'Admin' : 'Guru';
+  app.innerHTML = `<div class="adm"><aside class="side" id="admSide">${brandHTML('#/admin/dashboard')}
     ${L.map((x) => x[0] === 'sec' ? `<div class="sec">${x[1]}</div>` : `<a class="it ${active === x[0] ? 'on' : ''}" href="#/admin/${x[0]}"><span>${x[1]}</span>${x[2]}</a>`).join('')}
-    <div class="sec">Lainnya</div><a class="it" href="javascript:void(0)" id="admPrev"><span>👁️</span>Pratinjau sebagai santri ↗</a><a class="it" href="#/login" target="_blank"><span>🧑‍🎓</span>Halaman masuk santri ↗</a><a class="it" href="#" data-install><span>📲</span>Pasang aplikasi</a></aside>
-    <div class="adm-main"><div class="adm-top"><h3 style="margin:0">${esc(title)}</h3><span class="spacer"></span><span class="no-print row">${actions}</span><span class="chip ${isAdmin() ? 'dark' : ''}">${S.adm?.role === 'admin' ? 'Admin' : 'Guru'}</span><b style="font-size:14px">${esc(S.adm?.full_name || '')}</b><button class="btn ghost sm" id="admOut">Keluar</button></div>
-    <div class="adm-body">${inner}</div></div></div>`;
+    <div class="sec">Lainnya</div><a class="it" href="javascript:void(0)" id="admPrev"><span>👁️</span>Pratinjau sebagai santri ↗</a><a class="it" href="#/login" target="_blank"><span>🧑‍🎓</span>Halaman masuk santri ↗</a><a class="it" href="#" data-install><span>📲</span>Pasang aplikasi</a>
+    <div class="side-acc"><span class="av">${esc(initials(nm))}</span><span class="who"><b>${esc(nm)}</b><small>${role} · tetap masuk di perangkat ini</small></span><button class="side-out" id="admOut" title="Keluar dari panel admin">Keluar</button></div></aside>
+    <div class="adm-scrim" id="admScrim"></div>
+    <div class="adm-main"><div class="adm-top"><button class="adm-burger no-print" id="admMenu" aria-label="Buka menu">☰</button><h3 class="adm-title">${esc(title)}</h3><span class="spacer"></span>${actions ? `<div class="adm-acts no-print">${actions}</div>` : ''}<span class="chip adm-role ${isAdmin() ? 'dark' : ''}">${role}</span><b class="adm-name">${esc(nm)}</b></div>
+    <div class="adm-body">${inner}</div></div>
+    <nav class="adm-tabs no-print">${TABS.map(([k, ic, lab]) => `<a href="#/admin/${k}" class="${active === k ? 'on' : ''}"><span>${ic}</span>${lab}</a>`).join('')}<button id="admMore"><span>☰</span>Menu</button></nav></div>`;
+  const root = $('.adm'); const openNav = (on) => root.classList.toggle('nav-open', on);
+  $('#admMenu').onclick = () => openNav(true); $('#admMore').onclick = () => openNav(true); $('#admScrim').onclick = () => openNav(false);
+  $$('#admSide a.it').forEach((a) => a.addEventListener('click', () => openNav(false)));
   $('#admPrev').onclick = async () => { const w = window.open('about:blank', '_blank'); try { const r = await admRpc('lab_admin_student_session'); w.location.href = `${location.pathname}#/preview/${r.token}`; } catch (e) { w.close(); handleErr(e); } };
-  $('#admOut').onclick = async () => { try { await rpc('lab_logout', { p_token: S.admTok }); } catch { /* */ } localStorage.removeItem('lab_adm_tok'); S.admTok = null; S.adm = null; go('/admin'); };
+  $('#admOut').onclick = async () => {
+    if (!(await confirmBox('Keluar dari panel admin? Untuk masuk lagi kamu perlu nama pengguna dan kata sandi.', 'Ya, keluar', true))) return;
+    try { await rpc('lab_logout', { p_token: S.admTok }); } catch { /* */ }
+    localStorage.removeItem('lab_adm_tok'); S.admTok = null; S.adm = null; go('/admin');
+  };
 }
 const body = () => $('.adm-body');
 
 /* ---------- login & penyiapan ---------- */
 route(/^\/admin\/?$/, async () => {
-  if (S.admTok) { try { await loadAdm(); return go('/admin/dashboard'); } catch { localStorage.removeItem('lab_adm_tok'); S.admTok = null; } }
+  if (S.admTok) {
+    try { await loadAdm(); return go('/admin/dashboard'); } catch (e) {
+      if (String(e?.message || e).includes('ADMIN_SESSION_INVALID')) { localStorage.removeItem('lab_adm_tok'); S.admTok = null; } else {
+        app.innerHTML = `<div class="login-wrap" style="grid-template-columns:1fr"><section class="login-main"><div class="login-box" style="text-align:center"><div style="font-size:44px">📶</div><h2>Belum tersambung</h2>
+          <p class="muted">Panel admin belum bisa dimuat karena koneksi terputus. Kamu tetap masuk; tidak perlu memasukkan kata sandi lagi.</p><button class="btn" id="admRetry">Coba lagi</button></div></section></div>`;
+        $('#admRetry').onclick = () => render(); return;
+      }
+    }
+  }
   let info = S.info; try { info = S.info = await rpc('lab_public_info'); } catch { /* */ }
   const setup = info && info.setup_needed;
   app.innerHTML = `<div class="login-wrap"><section class="login-side"><div>${brandHTML('#/admin').replace('class="brand"', 'class="brand" style="color:#fff"')}</div>
@@ -1120,4 +1140,107 @@ route(/^\/admin\/certificates$/, async () => {
   const find = async () => { const q = $('#cq').value.trim(); if (!q) return; const list = await admRpc('lab_admin_students', { p_q: q, p_kelas: null, p_wave: null, p_kind: null }); $('#cqr').innerHTML = list.slice(0, 12).map((x) => `<div class="row between" style="padding:6px 0;border-bottom:1px solid var(--line2)"><span>${esc(x.full_name)} <small class="muted">${esc(x.rombel || x.kelas || x.thn || '')} · ${esc(x.stambuk || '')}</small></span><button class="btn ghost sm" data-c1="${x.id}">🎓 Sertifikat</button></div>`).join('') || '<small class="muted">Tidak ditemukan.</small>'; $$('[data-c1]').forEach((b) => { b.onclick = () => openCertsFor([b.dataset.c1], list.find((y) => y.id === b.dataset.c1)?.full_name); }); };
   $('#cq2').onclick = find; $('#cq').onkeydown = (e) => { if (e.key === 'Enter') find(); };
   const f = $('#cset'); if (isAdmin()) f.onsubmit = async (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(f)); try { await admRpc('lab_admin_save_settings', { p_data: d }); toast('Tersimpan.', 'ok'); } catch (er) { handleErr(er); } };
+});
+
+/* ---------- perkembangan santri (ringkas, bisa disaring & diurutkan) ---------- */
+const PG = { data: null, at: 0, shown: 60 };
+const PG_SORT = [
+  ['progress', 'Kemajuan (stage lulus)', (r) => r.up || 0], ['diligent', 'Kerajinan (hari latihan 30 hari)', (r) => (r.d30 || 0) * 1000 + (r.w7 || 0) * 10 + (r.st || 0)],
+  ['xp', 'XP', (r) => r.xp || 0], ['avg', 'Nilai rata-rata', (r) => pgAvg(r)], ['ar', 'Bahasa Arab', (r) => r.ar], ['en', 'Bahasa Inggris', (r) => r.en],
+  ['li', "Menyimak (Istima' & Listening)", (r) => r.li], ['di', "Dikte (Imla' & Dictation)", (r) => r.di], ['ta', 'Skor TOAFL', (r) => r.ta], ['te', 'Skor TOEFL', (r) => r.te],
+  ['trend', 'Tren nilai', (r) => r.tr], ['recent', 'Terakhir aktif', (r) => (r.la ? Date.parse(r.la) : null)], ['name', 'Nama (A–Z)', (r) => r.n], ['absen', 'Kelas, rombel, absen', (r) => r._ord]
+];
+const PG_SEG = [
+  ['all', 'Semua', () => true], ['active', 'Aktif 7 hari', (r) => r.w7 > 0], ['diligent', 'Rajin (≥ 8 hari/30)', (r) => r.d30 >= 8],
+  ['rising', 'Nilai naik', (r) => r.tr >= 5], ['attention', 'Perlu perhatian', (r) => pgAttention(r)], ['new', 'Belum mulai', (r) => !r.at]
+];
+function pgAvg(r) { const v = [r.ar, r.en].filter((x) => x != null); return v.length ? v.reduce((a, b) => a + Number(b), 0) / v.length : null; }
+const pgDays = (r) => (r.la ? Math.floor((Date.now() - Date.parse(r.la)) / 864e5) : null);
+function pgAttention(r) { if (!r.at) return false; const a = pgAvg(r); return pgDays(r) > 14 || (a != null && a < 60) || r.tr <= -10; }
+function pgTopLevel(r) { const v = Object.values(r.p || {}).map((x) => x[1]); return v.length ? Math.max(...v) : 0; }
+function pgAgo(r) { const d = pgDays(r); if (d == null) return 'belum pernah'; if (d <= 0) return 'hari ini'; if (d === 1) return 'kemarin'; if (d < 30) return `${d} hari lalu`; return fmtD(r.la); }
+function pgFilters() { try { return { kelas: '', rombel: '', seg: 'all', sort: 'progress', dir: 'desc', q: '', ...JSON.parse(localStorage.getItem('lab_pg_f') || '{}') }; } catch { return { kelas: '', rombel: '', seg: 'all', sort: 'progress', dir: 'desc', q: '' }; } }
+const pgSave = (f) => { try { localStorage.setItem('lab_pg_f', JSON.stringify(f)); } catch { /* */ } };
+
+route(/^\/admin\/progress$/, async () => {
+  if (!needAdmin()) return; await loadAdm();
+  admShell('progress', 'Perkembangan santri', spinner(), '<button class="btn ghost sm" id="pgCsv">⬇️ CSV</button><button class="btn ghost sm" id="pgRe">↻ Muat ulang</button>');
+  if (!PG.data || Date.now() - PG.at > 5 * 60e3) {
+    const d = await admRpc('lab_admin_progress');
+    d.rows.forEach((r, i) => { r._ord = i; }); PG.data = d; PG.at = Date.now();
+  }
+  const D = PG.data; const TOT = Object.values(D.tot || {}).reduce((a, b) => a + Number(b), 0) || 120;
+  const f = pgFilters(); PG.shown = 60;
+  const kelasList = [...new Set(D.rows.map((r) => r.k).filter(Boolean))].sort((a, b) => a - b);
+  const bar = (v, max, cls = '') => `<span class="pbar ${cls}"><i style="width:${Math.max(0, Math.min(100, (100 * (v || 0)) / max))}%"></i></span>`;
+  const sc = (v) => (v == null ? '<b class="muted">–</b>' : `<b class="${v >= 75 ? 'ok' : v >= 60 ? '' : 'bad'}">${num(v, 0)}</b>`);
+  const rowHTML = (r, i) => {
+    const lv = pgTopLevel(r); const tr = r.tr;
+    return `<a class="pg-row" href="#/admin/student/${r.i}">
+      <span class="pg-rank">${i + 1}</span>
+      <span class="pg-who">${avatarHTML({ av: r.av }, r.n, 'sm')}<span><b>${esc(r.n)}</b><small>${r.k ? `Kelas ${esc(r.r || r.k)}` : '–'}${r.a ? ` · No. ${r.a}` : ''} · ${esc(r.s || '')}</small></span></span>
+      <span class="pg-m pg-prog"><i class="lbl">Kemajuan</i>${bar(r.up, TOT)}<small>${num(r.up || 0)} stage${lv ? ` · ${esc(lvName('ar', lv))}` : ''}</small></span>
+      <span class="pg-m pg-dil"><i class="lbl">Kerajinan</i>${bar(r.d30, 30, 'g')}<small>${num(r.d30 || 0)}/30 hari${r.st ? ` · 🔥${r.st}` : ''}${r.w7 ? ` · ${r.w7}× pekan ini` : ''}</small></span>
+      <span class="pg-m pg-ar"><i class="lbl">Arab</i>${sc(r.ar)}</span>
+      <span class="pg-m pg-en"><i class="lbl">Inggris</i>${sc(r.en)}</span>
+      <span class="pg-m pg-tf"><i class="lbl">TOAFL · TOEFL</i><small>${r.ta ? num(r.ta) : '–'} · ${r.te ? num(r.te) : '–'}</small></span>
+      <span class="pg-m pg-tr"><i class="lbl">Tren</i>${tr == null ? '<small class="muted">–</small>' : `<b class="${tr >= 1 ? 'ok' : tr <= -1 ? 'bad' : 'muted'}">${tr >= 1 ? '▲' : tr <= -1 ? '▼' : '•'} ${num(Math.abs(tr), 0)}</b>`}</span>
+      <span class="pg-m pg-la"><i class="lbl">Terakhir</i><small>${pgAgo(r)}</small></span></a>`;
+  };
+  const view = () => {
+    const seg = PG_SEG.find((x) => x[0] === f.seg) || PG_SEG[0]; const srt = PG_SORT.find((x) => x[0] === f.sort) || PG_SORT[0];
+    const q = f.q.trim().toLowerCase();
+    let rows = D.rows.filter((r) => (!f.kelas || String(r.k) === String(f.kelas)) && (!f.rombel || r.r === f.rombel) && seg[2](r) && (!q || r.n.toLowerCase().includes(q) || String(r.s || '').includes(q)));
+    const dir = f.dir === 'asc' ? 1 : -1;
+    rows = rows.map((r) => [srt[2](r), r]).sort((a, b) => {
+      const x = a[0], y = b[0];
+      if (x == null && y == null) return a[1]._ord - b[1]._ord; if (x == null) return 1; if (y == null) return -1;
+      const c = typeof x === 'string' ? x.localeCompare(y, 'id') : x - y; return c ? c * dir : a[1]._ord - b[1]._ord;
+    }).map((x) => x[1]);
+    return rows;
+  };
+  const kpis = (rows) => {
+    const st = rows.filter((r) => r.at); const avgOf = (k) => { const v = st.map((r) => r[k]).filter((x) => x != null); return v.length ? v.reduce((a, b) => a + Number(b), 0) / v.length : null; };
+    return `<div class="kpi"><div class="lbl">Santri</div><div class="val">${num(rows.length)}</div><div class="sub">${num(st.length)} sudah mulai latihan</div></div>
+      <div class="kpi"><div class="lbl">Aktif 7 hari</div><div class="val">${num(rows.filter((r) => r.w7 > 0).length)}</div><div class="sub">rata-rata ${num(avgOf('d30') || 0, 1)} hari latihan / 30 hari</div></div>
+      <div class="kpi"><div class="lbl">Nilai Arab · Inggris</div><div class="val">${num(avgOf('ar'), 0)} · ${num(avgOf('en'), 0)}</div><div class="sub">rata-rata yang sudah latihan</div></div>
+      <div class="kpi"><div class="lbl">Perlu perhatian</div><div class="val">${num(rows.filter(pgAttention).length)}</div><div class="sub">lama tak latihan, nilai &lt; 60, atau turun</div></div>`;
+  };
+  const draw = () => {
+    const rows = view(); pgSave(f);
+    const rbs = f.kelas ? [...new Set(D.rows.filter((r) => String(r.k) === String(f.kelas)).map((r) => r.r).filter(Boolean))].sort() : [];
+    body().innerHTML = `<div class="pg-tools">
+        <div class="pg-chips">${[['', 'Semua kelas'], ...kelasList.map((k) => [String(k), `Kelas ${k}`])].map(([v, lab]) => `<button class="pchip ${String(f.kelas) === v ? 'on' : ''}" data-k="${v}">${lab}</button>`).join('')}</div>
+        ${rbs.length ? `<div class="pg-chips">${[['', 'Semua rombel'], ...rbs.map((x) => [x, x])].map(([v, lab]) => `<button class="pchip sm ${f.rombel === v ? 'on' : ''}" data-r="${esc(v)}">${esc(lab)}</button>`).join('')}</div>` : ''}
+        <div class="pg-chips">${PG_SEG.map(([k, lab]) => `<button class="pchip seg ${f.seg === k ? 'on' : ''}" data-s="${k}">${lab}</button>`).join('')}</div>
+        <div class="pg-bar"><input class="inp" id="pgQ" type="search" placeholder="Cari nama atau stambuk…" value="${esc(f.q)}">
+          <label class="pg-sort"><span>Urutkan</span><select class="inp" id="pgSort">${PG_SORT.map(([k, lab]) => `<option value="${k}" ${f.sort === k ? 'selected' : ''}>${lab}</option>`).join('')}</select></label>
+          <button class="btn ghost sm" id="pgDir" title="Balik urutan">${f.dir === 'asc' ? '↑ Terendah dulu' : '↓ Tertinggi dulu'}</button></div></div>
+      <div class="grid g4 mb16 pg-kpis">${kpis(rows)}</div>
+      <div class="card pg-list"><div class="pg-row pg-head">${[['', '#'], ['name', 'Santri'], ['progress', 'Kemajuan'], ['diligent', 'Kerajinan'], ['ar', 'Arab'], ['en', 'Inggris'], ['ta', 'TOAFL · TOEFL'], ['trend', 'Tren'], ['recent', 'Terakhir aktif']]
+        .map(([k, lab], i) => k ? `<button class="pg-h ${f.sort === k ? 'on' : ''}" data-sort="${k}">${lab}${f.sort === k ? (f.dir === 'asc' ? ' ↑' : ' ↓') : ''}</button>` : `<span class="pg-h">${lab}</span>`).join('')}</div>
+        <div id="pgRows">${rows.slice(0, PG.shown).map(rowHTML).join('') || '<div class="empty" style="padding:28px;text-align:center">Tidak ada santri yang cocok dengan saringan ini.</div>'}</div>
+        ${rows.length > PG.shown ? `<div class="pg-more"><button class="btn ghost" id="pgMore">Tampilkan ${Math.min(60, rows.length - PG.shown)} lagi · ${num(rows.length - PG.shown)} tersisa</button></div>` : ''}</div>
+      <p class="muted mt16" style="font-size:13px">Kemajuan = jumlah stage lulus di empat jalur (dari ${num(TOT)} stage). Kerajinan = jumlah hari berlatih dalam 30 hari terakhir. Nilai Arab/Inggris = rata-rata nilai stage dan ujian. Tren = rata-rata 5 latihan terakhir dibanding 5 sebelumnya. Data dimuat ${fmtT(D.now)}.</p>`;
+    $$('[data-k]', body()).forEach((b) => b.onclick = () => { f.kelas = b.dataset.k; f.rombel = ''; PG.shown = 60; draw(); });
+    $$('[data-r]', body()).forEach((b) => b.onclick = () => { f.rombel = b.dataset.r; PG.shown = 60; draw(); });
+    $$('[data-s]', body()).forEach((b) => b.onclick = () => { f.seg = b.dataset.s; PG.shown = 60; draw(); });
+    $$('[data-sort]', body()).forEach((b) => b.onclick = () => { if (f.sort === b.dataset.sort) f.dir = f.dir === 'asc' ? 'desc' : 'asc'; else { f.sort = b.dataset.sort; f.dir = ['name', 'absen'].includes(f.sort) ? 'asc' : 'desc'; } draw(); });
+    $('#pgSort').onchange = (e) => { f.sort = e.target.value; f.dir = ['name', 'absen'].includes(f.sort) ? 'asc' : 'desc'; draw(); };
+    $('#pgDir').onclick = () => { f.dir = f.dir === 'asc' ? 'desc' : 'asc'; draw(); };
+    let tq; $('#pgQ').oninput = (e) => { clearTimeout(tq); tq = setTimeout(() => { f.q = e.target.value; PG.shown = 60; const pos = e.target.selectionStart; draw(); const i = $('#pgQ'); i.focus(); i.setSelectionRange(pos, pos); }, 250); };
+    const m = $('#pgMore'); if (m) m.onclick = () => { PG.shown += 60; draw(); };
+  };
+  draw();
+  $('#pgRe').onclick = () => { PG.data = null; render(); };
+  $('#pgCsv').onclick = () => {
+    const rows = view();
+    download(`perkembangan-santri-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(rows, [
+      { label: 'Nama', get: 'n' }, { label: 'Stambuk', get: 's' }, { label: 'Kelas', get: 'k' }, { label: 'Rombel', get: 'r' }, { label: 'No. absen', get: 'a' },
+      { label: 'Stage lulus', get: (r) => r.up || 0 }, { label: 'Level tertinggi', get: (r) => (pgTopLevel(r) ? lvName('ar', pgTopLevel(r)) : '') },
+      { label: 'Hari latihan (30 hari)', get: (r) => r.d30 || 0 }, { label: 'Latihan 7 hari', get: (r) => r.w7 || 0 }, { label: 'Pekan beruntun', get: (r) => r.st || 0 },
+      { label: 'Nilai Arab', get: 'ar' }, { label: 'Nilai Inggris', get: 'en' }, { label: 'Menyimak', get: 'li' }, { label: 'Dikte', get: 'di' },
+      { label: 'TOAFL', get: 'ta' }, { label: 'TOEFL', get: 'te' }, { label: 'Tren', get: 'tr' }, { label: 'XP', get: 'xp' }, { label: 'Lencana', get: 'b' },
+      { label: 'Terakhir aktif', get: (r) => (r.la ? fmtD(r.la) : '') }]));
+  };
 });

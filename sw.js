@@ -1,7 +1,7 @@
 /* Language Laboratory — service worker.
    Berkas aplikasi diambil dari jaringan lebih dulu (selalu versi terbaru), salinan tersimpan dipakai saat koneksi putus.
    Permintaan ke server lain (Supabase, Google Fonts, audio) tidak disentuh. */
-const CACHE = 'lab-shell-v1';
+const CACHE = 'lab-shell-v2';
 const SHELL = ['./', 'index.html', 'config.js', 'i18n-dict.js', 'i18n.js', 'app.js', 'fitur.js', 'profil.js', 'pwa.js', 'admin.js', 'app.css',
   'manifest.webmanifest', 'icons/favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
