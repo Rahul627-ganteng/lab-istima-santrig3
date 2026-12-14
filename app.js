@@ -211,7 +211,7 @@ function barChart(rows, { label, value, height = 160, fmt = (v) => v, color = '#
   }).join('')}</svg>`;
 }
 function download(name, content, type = 'text/csv;charset=utf-8') {
-  const b = new Blob(['﻿' + content], { type });
+  const b = content instanceof Blob ? content : new Blob(['﻿' + content], { type });
   const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
 }

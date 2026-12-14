@@ -605,7 +605,7 @@ function printCerts(list, title = 'Sertifikat') {
   document.body.appendChild(box); document.body.classList.add('cert-mode');
   const close = () => { box.remove(); document.body.classList.remove('cert-mode'); };
   $('#cpClose', box).onclick = close;
-  $('#cpPrint', box).onclick = () => window.print();
+  $('#cpPrint', box).onclick = () => (typeof printCert === 'function' ? printCert() : window.print());
   $('#cpBack', box).onchange = (e) => box.classList.toggle('noback', !e.target.checked);
   window.addEventListener('hashchange', close, { once: true });
 }

@@ -19,9 +19,9 @@ const toLocalInput = (d) => { if (!d) return ''; const x = new Date(d); const p 
 function admShell(active, title, inner, actions = '') {
   const L = [
     ['sec', 'Ringkasan'], ['dashboard', '📊', 'Dashboard'], ['progress', '📈', 'Perkembangan santri'],
-    ['sec', 'Peserta'], ['students', '👥', 'Santri, guru & umum'], ['rombel', '🏫', 'Rekap rombel'], ['photos', '🖼️', 'Foto profil'], ['waves', '🗂️', 'Gelombang & kursus'], ['schedules', '📅', 'Jadwal latihan'],
+    ['sec', 'Peserta'], ['students', '👥', 'Santri, guru & umum'], ['rombel', '🏫', 'Rekap rombel'], ['attendance', '📋', 'Kehadiran'], ['photos', '🖼️', 'Foto profil'], ['waves', '🗂️', 'Gelombang & kursus'], ['schedules', '📅', 'Jadwal latihan'],
     ['sec', 'Materi'], ['materials', '🎬', 'Materi & soal'], ['voices', '🔊', 'Suara ElevenLabs'],
-    ['sec', 'Penilaian'], ['review', '✍️', 'Koreksi esai'], ['scores', '📝', 'Nilai'], ['reports', '📑', 'Laporan & evaluasi'], ['certificates', '🎓', 'Sertifikat'], ['export', '⬇️', 'Ekspor semua data'],
+    ['sec', 'Penilaian'], ['review', '✍️', 'Koreksi esai'], ['scores', '📝', 'Nilai'], ['minutes', '🧾', 'Berita acara & laporan'], ['reports', '📑', 'Laporan & evaluasi'], ['certificates', '🎓', 'Sertifikat'], ['export', '⬇️', 'Ekspor semua data'],
     ['sec', 'Sistem'], ['settings', '⚙️', 'Pengaturan']
   ];
   const TABS = [['dashboard', '📊', 'Dashboard'], ['progress', '📈', 'Perkembangan'], ['students', '👥', 'Santri'], ['rombel', '🏫', 'Rombel']];
@@ -298,7 +298,7 @@ route(/^\/admin\/student\/([0-9a-f-]+)$/, async (id) => {
   body().innerHTML = `<div class="crumb"><a href="#/admin/students">Data peserta</a> › ${esc(s.full_name)}</div>
     <div class="grid g3"><div class="card"><div class="row">${avatarHTML(prof?.profile, s.full_name, 'lg')}<div><h2 class="mb0">${esc(s.full_name)}</h2><div class="muted">${esc(KINDS[s.kind] || s.kind)} · ${esc(s.kind === 'guru' ? 'Tahun ' + (s.thn || '–') : kelasLabel(s.kelas, s.rombel))}</div></div></div>
       <div class="mt16">${[['Stambuk', [s.stambuk, s.stambuk2].filter(Boolean).join(' · ')], ['Asal', s.origin], ['Jenis kelamin', s.gender === 'L' ? 'Laki-laki' : s.gender === 'P' ? 'Perempuan' : '–'], ['Kamar', s.room], ['Aktivasi', s.activated_at ? fmtDT(s.activated_at) : 'Belum'], ['Gelombang', (d.waves || []).map((w) => w.name).join(', ')], ['Catatan', s.notes]].map(([k, v]) => `<div class="row between" style="padding:6px 0;border-bottom:1px solid var(--line2)"><small>${k}</small><b style="text-align:right">${esc(v || '–')}</b></div>`).join('')}</div>
-      ${isAdmin() ? '<div class="row mt16"><button class="btn ghost sm" id="ed">Ubah data</button><button class="btn danger sm" id="del">Hapus</button><button class="btn ghost sm" onclick="window.print()">Cetak rapor</button><button class="btn ghost sm" id="certS">🎓 Sertifikat</button></div>' : '<div class="row mt16"><button class="btn ghost sm" onclick="window.print()">Cetak rapor</button><button class="btn ghost sm" id="certS">🎓 Sertifikat</button></div>'}
+      ${isAdmin() ? '<div class="row mt16"><button class="btn ghost sm" id="ed">Ubah data</button><button class="btn danger sm" id="del">Hapus</button><button class="btn ghost sm" data-print="1">Cetak rapor</button><button class="btn ghost sm" id="certS">🎓 Sertifikat</button></div>' : '<div class="row mt16"><button class="btn ghost sm" data-print="1">Cetak rapor</button><button class="btn ghost sm" id="certS">🎓 Sertifikat</button></div>'}
       ${s.kind === 'santri' && s.kelas ? `<div class="mt8"><a href="${rombelHref(s.kelas, s.rombel)}">Rekap rombel ${esc(s.rombel || 'kelas ' + s.kelas)} →</a></div>` : ''}</div>
       <div class="card"><h3>Statistik</h3><div class="grid g2"><div class="stat"><b>${num(s.xp)}</b><span>XP</span></div><div class="stat"><b>${num(s.streak_weeks)}</b><span>Pekan beruntun</span></div><div class="stat"><b>${num(d.attempts.length)}</b><span>Pengerjaan</span></div><div class="stat"><b>${num(d.attempts.length ? d.attempts.reduce((a, b) => a + Number(b.score), 0) / d.attempts.length : null, 1)}</b><span>Rata-rata</span></div></div>
         <h4 class="mt16">Akurasi per kategori</h4>${(d.skills || []).sort((a, b) => a.pct - b.pct).map((x) => `<div class="skillbar"><span>${SKILL[x.skill] || x.skill}</span><div class="bar"><i style="width:${x.pct}%"></i></div><b>${num(x.pct)}%</b></div>`).join('') || '<small class="muted">Belum ada data</small>'}
@@ -655,7 +655,7 @@ const skindOpts = (sel, all = 'Semua peserta') => `<option value="">${all}</opti
 route(/^\/admin\/scores(?:\?(.*))?$/, async (qs = '') => {
   if (!needAdmin()) return; await loadAdm();
   const P = new URLSearchParams(qs || '');
-  admShell('scores', 'Pengambilan nilai', spinner(), '<button class="btn ghost sm" id="csv">Ekspor CSV</button><button class="btn ghost sm" onclick="window.print()">Cetak</button>');
+  admShell('scores', 'Pengambilan nilai', spinner(), '<button class="btn ghost sm" id="csv">Ekspor CSV</button><button class="btn ghost sm" data-print="1">Cetak</button>');
   const waves = await getWaves();
   body().innerHTML = `<div class="card no-print mb16"><div class="filters"><label class="f">Gelombang<select class="inp" id="f_wave">${waveOpts(waves, P.get('wave') || '')}</select></label><label class="f">Peserta<select class="inp" id="f_sk">${skindOpts('santri')}</select></label><label class="f">Kelas<select class="inp" id="f_kelas">${kelasOpts('')}</select></label><label class="f" style="min-width:180px">Nama/stambuk<input class="inp" id="f_q"></label><label class="f">Jalur<select class="inp" id="f_track">${trackOpts('')}</select></label><label class="f">Bahasa<select class="inp" id="f_lang">${langOpts('')}</select></label><label class="f">Level<select class="inp" id="f_level">${levelOpts('')}</select></label><label class="f">Jenis<select class="inp" id="f_kind"><option value="">Semua</option><option value="unit">Latihan stage</option><option value="exam">Ujian level</option><option value="sim">Simulasi TOAFL/TOEFL</option></select></label><label class="f">Dari<input class="inp" type="date" id="f_from"></label><label class="f">Sampai<input class="inp" type="date" id="f_to"></label><button class="btn" id="go">Tampilkan</button></div>
     <div class="row mt8"><label class="check"><input type="radio" name="mode" value="all" checked> Semua pengerjaan</label><label class="check"><input type="radio" name="mode" value="best"> Nilai terbaik per stage</label><label class="check"><input type="radio" name="mode" value="sum"> Rekap per peserta</label><label class="check"><input type="radio" name="mode" value="grid"> Matriks stage (rapor)</label></div></div>
@@ -732,7 +732,7 @@ function evaluationNotes(r) {
 route(/^\/admin\/reports(?:\?(.*))?$/, async (qs = '') => {
   if (!needAdmin()) return; await loadAdm();
   const P = new URLSearchParams(qs || '');
-  admShell('reports', 'Laporan & evaluasi', spinner(), '<button class="btn ghost sm" id="csvR">Ekspor CSV per peserta</button><button class="btn sm" onclick="window.print()">Cetak / simpan PDF</button>');
+  admShell('reports', 'Laporan & evaluasi', spinner(), '<button class="btn ghost sm" id="csvR">Ekspor CSV per peserta</button><button class="btn sm" data-print="1">Cetak / simpan PDF</button>');
   const waves = await getWaves();
   const today = new Date().toISOString().slice(0, 10); const d30 = new Date(Date.now() - 30 * 86400e3).toISOString().slice(0, 10);
   body().innerHTML = `<div class="card no-print mb16"><div class="filters"><label class="f">Gelombang / kursus<select class="inp" id="r_wave">${waveOpts(waves, P.get('wave') || '', 'Semua')}</select></label><label class="f">Peserta<select class="inp" id="r_sk">${skindOpts('santri', 'Santri').replace('<option value="">Santri</option>', '')}</select></label><label class="f">Kelas<select class="inp" id="r_kelas">${kelasOpts('')}</select></label><label class="f">Jalur<select class="inp" id="r_track">${trackOpts('')}</select></label><label class="f">Bahasa<select class="inp" id="r_lang">${langOpts('')}</select></label><label class="f">Dari<input class="inp" type="date" id="r_from" value="${d30}"></label><label class="f">Sampai<input class="inp" type="date" id="r_to" value="${today}"></label><button class="btn" id="mk">Buat laporan</button></div></div><div id="rep"></div>`;
@@ -781,14 +781,14 @@ function rowsToCSV(rows) {
   return toCSV(rows, keys.map((k) => ({ label: k, get: (r) => fmt(r[k]) })));
 }
 // ZIP sederhana (tanpa kompresi) untuk mengunduh semua CSV sekaligus
-function makeZip(files) {
+function makeZip(files, opts = {}) {
   const enc = new TextEncoder(); const crcT = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
   const crc = (b) => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = crcT[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
   const parts = []; const central = []; let off = 0;
   const u16 = (v) => [v & 255, (v >>> 8) & 255]; const u32 = (v) => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
   const d = new Date(); const dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)); const dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate());
   files.forEach(({ name, data }) => {
-    const nb = enc.encode(name); const db = enc.encode('﻿' + data); const c = crc(db);
+    const nb = enc.encode(name); const db = enc.encode((opts.bom === false ? '' : '﻿') + data); const c = crc(db);
     const head = new Uint8Array([...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(dt), ...u16(dd), ...u32(c), ...u32(db.length), ...u32(db.length), ...u16(nb.length), ...u16(0)]);
     parts.push(head, nb, db);
     central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(dt), ...u16(dd), ...u32(c), ...u32(db.length), ...u32(db.length), ...u16(nb.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nb);
@@ -796,7 +796,7 @@ function makeZip(files) {
   });
   const csize = central.reduce((s, x) => s + x.length, 0);
   const end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(csize), ...u32(off), ...u16(0)]);
-  return new Blob([...parts, ...central, end], { type: 'application/zip' });
+  return new Blob([...parts, ...central, end], { type: opts.type || 'application/zip' });
 }
 route(/^\/admin\/export$/, async () => {
   if (!needAdmin()) return; await loadAdm();
@@ -1026,7 +1026,7 @@ route(/^\/admin\/rombel\/(\d)\/(.+)$/, async (kelas, rb) => {
   if (!needAdmin()) return; await loadAdm();
   const rombel = rb === '-' ? null : decodeURIComponent(rb);
   const nm = rombel || `Kelas ${kelas} (tanpa rombel)`;
-  admShell('rombel', `Rombel ${nm}`, spinner(), `${isAdmin() ? '<button class="btn ghost sm" id="addS1">+ Tambah santri</button>' : ''}<button class="btn ghost sm" id="certR">🎓 Sertifikat rombel</button><button class="btn ghost sm" id="csvR">⬇️ CSV</button><button class="btn sm" onclick="window.print()">🖨️ Cetak</button>`);
+  admShell('rombel', `Rombel ${nm}`, spinner(), `${isAdmin() ? '<button class="btn ghost sm" id="addS1">+ Tambah santri</button>' : ''}<button class="btn ghost sm" id="certR">🎓 Sertifikat rombel</button><button class="btn ghost sm" id="csvR">⬇️ CSV</button><button class="btn sm" data-print="1">🖨️ Cetak</button>`);
   const d = await admRpc('lab_admin_rombel', { p_kelas: Number(kelas), p_rombel: rombel });
   const st = d.students || [];
   const tk = [['ar', "Istima' Arab"], ['en', 'Listening'], ['imla', "Imla'"], ['imla_en', 'Dictation']];
