@@ -21,7 +21,7 @@ function admShell(active, title, inner, actions = '') {
     ['sec', 'Ringkasan'], ['dashboard', '📊', 'Dashboard'], ['progress', '📈', 'Perkembangan santri'],
     ['sec', 'Peserta'], ['students', '👥', 'Santri, guru & umum'], ['rombel', '🏫', 'Rekap rombel'], ['attendance', '📋', 'Kehadiran'], ['photos', '🖼️', 'Foto profil'], ['waves', '🗂️', 'Gelombang & kursus'], ['schedules', '📅', 'Jadwal latihan'],
     ['sec', 'Materi'], ['materials', '🎬', 'Materi & soal'], ['voices', '🔊', 'Suara ElevenLabs'],
-    ['sec', 'Penilaian'], ['review', '✍️', 'Koreksi esai'], ['scores', '📝', 'Nilai'], ['minutes', '🧾', 'Berita acara & laporan'], ['reports', '📑', 'Laporan & evaluasi'], ['certificates', '🎓', 'Sertifikat'], ['export', '⬇️', 'Ekspor semua data'],
+    ['sec', 'Penilaian'], ['review', '✍️', 'Koreksi esai'], ['scores', '📝', 'Nilai'], ['minutes', '🧾', 'Berita acara & laporan'], ['gallery', '📸', 'Galeri acara'], ['reports', '📑', 'Laporan & evaluasi'], ['certificates', '🎓', 'Sertifikat'], ['export', '⬇️', 'Ekspor semua data'],
     ['sec', 'Sistem'], ['settings', '⚙️', 'Pengaturan']
   ];
   const TABS = [['dashboard', '📊', 'Dashboard'], ['progress', '📈', 'Perkembangan'], ['students', '👥', 'Santri'], ['rombel', '🏫', 'Rombel']];

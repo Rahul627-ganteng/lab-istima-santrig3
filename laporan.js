@@ -302,7 +302,7 @@ route(/^\/admin\/attendance$/, async () => {
 
 route(/^\/admin\/attendance\/(\d+)$/, async (id) => {
   if (!needAdmin()) return; await loadAdm();
-  admShell('attendance', 'Daftar hadir', spinner(), `<a class="btn ghost sm" href="#/admin/minutes?event=${id}">🧾 Berita acara</a><button class="btn ghost sm" data-print="#attSheet" data-name="daftar-hadir">🖨️ Cetak daftar hadir</button><button class="btn ghost sm" id="evEd">✏️ Ubah acara</button>`);
+  admShell('attendance', 'Daftar hadir', spinner(), `<a class="btn ghost sm" href="#/admin/minutes?event=${id}">🧾 Berita acara</a><a class="btn ghost sm" href="#/admin/gallery?event=${id}">📸 Galeri</a><button class="btn ghost sm" data-print="#attSheet" data-name="daftar-hadir">🖨️ Cetak daftar hadir</button><button class="btn ghost sm" id="evEd">✏️ Ubah acara</button>`);
   let D = await admRpc('lab_admin_att_event', { p_id: Number(id) }); let flt = 'all'; let q = '';
   const save = async (items) => { try { D = await admRpc('lab_admin_att_mark', { p_event: Number(id), p_items: items }); draw(); } catch (e) { handleErr(e); } };
   const draw = () => {
