@@ -55,7 +55,7 @@ const trackName = (track, lang) => track === 'prep' ? (lang === 'en' ? 'TOEFL' :
 const imlaLang = () => localStorage.getItem('lab_imla_lang') === 'en' ? 'en' : 'ar';
 const lvName = (lang, l) => LV6[l]?.name || `Level ${l}`;
 const lvChip = (lang, l) => `<span class="chip lvl-${l}">${esc(lvName(lang, l))}</span>`;
-const KIND = { unit: 'Latihan stage', quiz: 'Kuis', exam: 'Ujian level', sim: 'Simulasi' };
+const KIND = { unit: 'Latihan stage', quiz: 'Kuis', exam: 'Ujian level', sim: 'Simulasi latihan', bench: 'Ujian patokan' };
 const SKILL = { gist: 'Gagasan utama', detail: 'Detail', vocab: 'Kosakata', inference: 'Makna tersirat', number: 'Angka & waktu', tarkib: 'Tarkib', muhakah: 'Kalimat serupa', tabir: "Ta'bir (esai)", imla: "Imla'", grammar: 'Struktur', error: 'Mencari kesalahan', reading: 'Pemahaman bacaan' };
 const SKILL_AR = { gist: 'الْفِكْرَةُ الرَّئِيسَةُ', detail: 'التَّفَاصِيلُ', vocab: 'الْمُفْرَدَاتُ', inference: 'الِاسْتِنْتَاجُ', number: 'الْأَعْدَادُ وَالْأَوْقَاتُ', tarkib: 'التَّرْكِيبُ', muhakah: 'الْمُحَاكَاةُ', tabir: 'التَّعْبِيرُ', imla: 'الْإِمْلَاءُ', grammar: 'التَّرَاكِيبُ', error: 'تَحْدِيدُ الْخَطَأِ', reading: 'فَهْمُ الْمَقْرُوءِ' };
 const SKILL_EN = { tarkib: 'Sentence building', muhakah: 'Similar sentence', tabir: 'Short writing', grammar: 'Structure', error: 'Written expression', reading: 'Reading' };
@@ -229,7 +229,7 @@ function stopTimers() { if (typeof stopSpeak === 'function') stopSpeak(); if (S.
 window.addEventListener('hashchange', async () => {
   if (S.guardSkip) { S.guardSkip = false; return; }
   if (S.practice && S.practice.active && !S.practice.done) {
-    const ok = await confirmBox('Latihan belum dikumpulkan. Keluar sekarang? Jawabanmu tidak akan tersimpan.', 'Keluar', true);
+    const ok = await confirmBox(S.practice.leaveMsg || 'Latihan belum dikumpulkan. Keluar sekarang? Jawabanmu tidak akan tersimpan.', 'Keluar', true);
     if (!ok) { S.guardSkip = true; location.hash = S.lastHash || '#/'; return; }
     S.practice.active = false;
   }
@@ -1093,8 +1093,8 @@ function showResult(r, data) {
 const passageCardHTML = (t, lang) => `<div class="card mt16"><div class="card-h"><h3>📖 ${T('Teks bacaan')}</h3></div><div class="ptext ${lang === 'ar' ? 'ar' : ''}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">${esc(t).split(/\n\s*\n/).map((x) => `<p>${x.replace(/\n/g, '<br>')}</p>`).join('')}</div></div>`;
 
 /* ---------- RIWAYAT ---------- */
-const trackLabel = (r) => r.track === 'prep' ? `${trackName('prep', r.lang)}${r.kind === 'sim' ? ' · Simulasi' : r.section ? ' · ' + (SECTION[r.section]?.id || '') : ''}` : r.track === 'imla' ? trackName('imla', r.lang) : `${LANG[r.lang].skill} ${r.lang === 'ar' ? 'Arab' : 'Inggris'}`;
-const levelChipOf = (r) => (r.track === 'prep' ? `<span class="chip">Jenjang ${esc(BANDS[r.level]?.name || r.level)}</span>` : lvChip(r.lang, r.level));
+const trackLabel = (r) => r.track === 'prep' ? `${trackName('prep', r.lang)}${r.kind === 'sim' ? ' · Simulasi' : r.kind === 'bench' ? ' · Ujian patokan' : r.section ? ' · ' + (SECTION[r.section]?.id || '') : ''}` : r.track === 'imla' ? trackName('imla', r.lang) : `${LANG[r.lang].skill} ${r.lang === 'ar' ? 'Arab' : 'Inggris'}`;
+const levelChipOf = (r) => (r.kind === 'bench' ? '<span class="chip dark">🎓 Patokan</span>' : r.track === 'prep' ? `<span class="chip">Jenjang ${esc(BANDS[r.level]?.name || r.level)}</span>` : lvChip(r.lang, r.level));
 route(/^\/history$/, async () => {
   if (!needStudent()) return;
   shell('history', spinner());
@@ -1106,9 +1106,9 @@ route(/^\/history$/, async () => {
     const avg = list.length ? list.reduce((s, r) => s + Number(r.score), 0) / list.length : null;
     $('#hist').innerHTML = `<div class="grid g4 mb16"><div class="kpi"><div class="lbl">Total pengerjaan</div><div class="val">${list.length}</div></div><div class="kpi"><div class="lbl">Rata-rata nilai</div><div class="val">${num(avg, 1)}</div></div><div class="kpi"><div class="lbl">Nilai tertinggi</div><div class="val">${num(Math.max(0, ...list.map((r) => Number(r.score))))}</div></div><div class="kpi"><div class="lbl">XP dari latihan</div><div class="val">${num(list.reduce((s, r) => s + (r.xp_earned || 0), 0))}</div></div></div>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Waktu</th><th>Jalur</th><th>Level</th><th>Materi</th><th class="num">Poin</th><th class="num">Nilai</th><th>Bintang</th><th class="num">Durasi</th></tr></thead><tbody>
-      ${list.length ? list.map((r) => `<tr class="click" data-id="${r.id}"><td>${fmtDT(r.submitted_at)}</td><td>${esc(trackLabel(r))}</td><td>${levelChipOf(r)}</td><td class="${r.lang === 'ar' && r.kind === 'unit' ? 'ar-inline' : ''}">${r.kind === 'sim' && r.extra ? `Skor <b>${num(r.extra.total)}</b> ${cefrChip(r.extra.cefr)}` : esc(r.kind === 'unit' ? `${r.track === 'prep' ? '' : `Stage ${r.seq} · `}${r.title}` : KIND[r.kind])}${r.needs_review ? ' <span class="chip warn">📝</span>' : ''}</td><td class="num">${num(r.points, 1)}/${num(r.max_points, 1)}</td><td class="num"><b>${num(r.score)}</b></td><td>${starsHTML(r.stars)}</td><td class="num">${fmtDur(r.duration_sec)}</td></tr>`).join('') : '<tr><td colspan="8" class="empty">Belum ada riwayat.</td></tr>'}
+      ${list.length ? list.map((r) => `<tr class="click" data-id="${r.id}"><td>${fmtDT(r.submitted_at)}</td><td>${esc(trackLabel(r))}</td><td>${levelChipOf(r)}</td><td class="${r.lang === 'ar' && r.kind === 'unit' ? 'ar-inline' : ''}">${(r.kind === 'sim' || r.kind === 'bench') && r.extra ? `${r.kind === 'bench' ? 'Ujian patokan · ' : ''}Skor <b>${num(r.extra.total)}</b> ${cefrChip(r.extra.cefr)}` : esc(r.kind === 'unit' ? `${r.track === 'prep' ? '' : `Stage ${r.seq} · `}${r.title}` : KIND[r.kind])}${r.needs_review ? ' <span class="chip warn">📝</span>' : ''}</td><td class="num">${num(r.points, 1)}/${num(r.max_points, 1)}</td><td class="num"><b>${num(r.score)}</b></td><td>${starsHTML(r.stars)}</td><td class="num">${fmtDur(r.duration_sec)}</td></tr>`).join('') : '<tr><td colspan="8" class="empty">Belum ada riwayat.</td></tr>'}
       </tbody></table></div>`;
-    $$('tr.click').forEach((tr) => { tr.onclick = () => go(`/review/${tr.dataset.id}`); });
+    $$('tr.click').forEach((tr) => { tr.onclick = () => go(list.find((r) => r.id === tr.dataset.id)?.kind === 'bench' ? `/bench/report/${tr.dataset.id}` : `/review/${tr.dataset.id}`); });
   };
   $('.page').innerHTML = `<div class="row between mb16"><div><h1 class="mb0">Riwayat & nilai</h1><p class="muted mb0">${T("Semua latihan istima', imla', dan ujian yang pernah kamu kerjakan.")}</p></div><div class="lang-tabs"><button data-f="all" class="on">Semua</button><button data-f="ar">Istima' Arab</button><button data-f="en">Listening Inggris</button><button data-f="imla">Imla' Arab</button><button data-f="dict">Dictation</button><button data-f="prep">TOAFL · TOEFL</button></div></div><div id="hist"></div>`;
   $$('[data-f]').forEach((b) => { b.onclick = () => { f = b.dataset.f; $$('[data-f]').forEach((x) => x.classList.toggle('on', x === b)); draw(); }; });
@@ -1118,6 +1118,7 @@ route(/^\/review\/([0-9a-f-]+)$/, async (id) => {
   if (!needStudent()) return;
   shell('history', spinner());
   const [, r] = await Promise.all([loadMe(), rpc('lab_attempt_review', { p_token: S.token, p_attempt: id })]);
+  if (r.kind === 'bench') { history.replaceState(null, '', `#/bench/report/${id}`); return render(); }
   shell('history', `<div class="crumb"><a href="#/history">Riwayat</a> › Pembahasan</div>
     <div class="card"><div class="row between"><div><div class="row mb8"><span class="chip dark">${r.track === 'imla' || r.track === 'prep' ? esc(trackLabel({ ...r, section: r.unit?.section })) : KIND[r.kind]}</span>${levelChipOf(r)}<span class="chip gray">${LANG[r.lang].name}</span></div><h2 class="mb0 ${r.lang === 'ar' && r.unit ? 'ar-inline' : ''}">${esc(r.unit ? `${r.track === 'prep' ? '' : `Stage ${r.unit.seq}: `}${r.unit.title}` : r.kind === 'sim' ? `Simulasi ${trackName('prep', r.lang)} · Jenjang ${BANDS[r.level]?.name || r.level}` : `${T('Ujian')} ${lvName(r.lang, r.level)}`)}</h2><small>${fmtDT(r.submitted_at)}${r.reviewed_at ? ` · ${T('dikoreksi')} ${fmtDT(r.reviewed_at)}` : r.needs_review ? ` · ${T('menunggu koreksi ustadz')}` : ''}</small></div>
       <div class="row" style="gap:24px"><div class="stat"><b>${num(r.score)}</b><span>Nilai</span></div><div class="stat"><b>${num(r.points, 1)}/${num(r.max_points, 1)}</b><span>${T('Poin')}</span></div><div>${starsHTML(r.stars)}</div></div></div>

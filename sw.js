@@ -1,8 +1,8 @@
 /* Language Laboratory — service worker.
    Berkas aplikasi diambil dari jaringan lebih dulu (selalu versi terbaru), salinan tersimpan dipakai saat koneksi putus.
    Permintaan ke server lain (Supabase, Google Fonts, audio) tidak disentuh. */
-const CACHE = 'lab-shell-v4';
-const SHELL = ['./', 'index.html', 'config.js', 'i18n-dict.js', 'i18n.js', 'app.js', 'fitur.js', 'profil.js', 'pwa.js', 'admin.js','laporan.js','galeri.js', 'app.css',
+const CACHE = 'lab-shell-v5';
+const SHELL = ['./', 'index.html', 'config.js', 'i18n-dict.js', 'i18n.js', 'app.js', 'fitur.js', 'profil.js', 'pwa.js', 'admin.js','laporan.js','galeri.js','patokan.js', 'app.css',
   'manifest.webmanifest', 'icons/favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {

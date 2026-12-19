@@ -474,20 +474,20 @@ function intlSummaryHTML(p) {
 /* =====================================================================
    7. PERSIAPAN TOAFL & TOEFL
    ===================================================================== */
-route(/^\/prep\/(ar|en)(?:\/(map|sim|guide|about))?$/, async (lang, tab = 'map') => {
+route(/^\/prep\/(ar|en)(?:\/(map|sim|bench|guide|about))?$/, async (lang, tab = 'map') => {
   if (!needStudent()) return;
   tab = tab || 'map';
   shell('prep', spinner());
   const [, map] = await Promise.all([loadMe(), rpc('lab_course_map', { p_token: S.token, p_lang: lang, p_track: 'prep' })]);
   const E = examName(lang); const isAr = lang === 'ar'; const info = TEST_INFO[lang];
   const sims = map.sims || []; const best = sims.reduce((m, s) => Math.max(m, Number(s.extra?.total) || 0), 0);
-  const est = best ? cefrFromScore(best) : null;
+  const bbest = Number(map.bench?.best) || 0; const est = bbest ? cefrFromScore(bbest) : best ? cefrFromScore(best) : null;
   shell('prep', `<section class="hero prephero">${WAVE}<div class="row between" style="position:relative;gap:20px">
       <div style="max-width:640px"><div class="row mb8"><span class="chip" style="background:rgba(255,255,255,.16);color:#fff">${isAr ? 'اِخْتِبَارُ اللُّغَةِ الْعَرَبِيَّةِ' : 'English proficiency'}</span></div>
         <h1 class="mb0">Persiapan ${E}</h1><div class="muted">${esc(info.full)}</div>
         <p class="mt8" style="color:rgba(255,255,255,.86);font-size:14px">${esc(info.lead)}</p></div>
-      <div class="estbox"><small>Perkiraan levelmu</small><b>${best ? num(best) : '–'}</b>${est ? cefrChip(est) : '<span class="chip" style="background:rgba(255,255,255,.18);color:#fff">Ikuti simulasi</span>'}<small>${sims.length} simulasi</small></div></div></section>
-    <div class="row between mt16"><div class="lang-tabs">${[['map', '🧭 Peta latihan'], ['sim', '⏱️ Simulasi'], ['guide', '📚 Materi & strategi'], ['about', 'ℹ️ Tentang tes']].map(([k, n]) => `<button data-pp="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="estbox"><small>${bbest ? 'Skor Ujian Patokan' : 'Perkiraan levelmu'}</small><b>${bbest ? num(bbest) : best ? num(best) : '–'}</b>${est ? cefrChip(est) : '<span class="chip" style="background:rgba(255,255,255,.18);color:#fff">Ikuti simulasi</span>'}<small>${bbest ? 'nilai patokan resmi lab' : `${sims.length} simulasi latihan`}</small></div></div></section>
+    <div class="row between mt16"><div class="lang-tabs">${[['map', '🧭 Peta latihan'], ['sim', '⏱️ Simulasi latihan'], ['bench', `🎓 Ujian patokan${map.bench?.open && !map.bench?.done ? ' 🟢' : ''}`], ['guide', '📚 Strategi umum'], ['about', 'ℹ️ Tentang tes']].map(([k, n]) => `<button data-pp="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       <div class="lang-tabs"><button data-pl="ar" class="${isAr ? 'on' : ''}">TOAFL · Arab</button><button data-pl="en" class="${!isAr ? 'on' : ''}">TOEFL · Inggris</button></div></div>
     <div id="ppb" class="mt16"></div>`);
   $$('[data-pl]').forEach((b) => { b.onclick = () => go(`/prep/${b.dataset.pl}/${tab}`); });
@@ -499,14 +499,17 @@ route(/^\/prep\/(ar|en)(?:\/(map|sim|guide|about))?$/, async (lang, tab = 'map')
       el.innerHTML = `<div class="col" style="gap:16px">${levels.map((L) => { const B = BANDS[L.level]; const sim = L.sim || {};
         return `<div class="band b${L.level}"><div class="band-h"><div class="band-n">${L.level}</div><div style="flex:1"><h3 class="mb0">Jenjang ${B.name} <span class="ar-inline" style="color:var(--b600);font-weight:600">· ${B.ar}</span></h3><small class="muted">${esc((lang === 'ar' && B.d_ar) || B.d)}</small></div>${cefrChip(B.cefr, 'Target')}</div>
           <div class="band-b">${SEC_ORDER.map((sec) => { const u = (L.units || []).find((x) => x.section === sec); if (!u) return `<div class="pset empty-set"><span class="sic">${SECTION[sec].ic}</span><b>${esc(SECTION[sec][lang])}</b><small class="muted">Belum tersedia</small></div>`;
-            return `<a class="pset ${u.passed ? 'done' : ''}" href="#/unit/${u.id}"><div class="row between"><span class="sic">${SECTION[sec].ic}</span>${u.tries ? starsHTML(u.stars) : '<span class="chip gray">Baru</span>'}</div><small class="muted">${esc(SECTION[sec].id)}</small><b class="${isAr ? 'ar-inline' : ''}">${esc(u.title)}</b><div class="row between mt8"><small class="muted">${u.qcount} soal</small>${u.best != null ? `<b>${num(u.best)}</b>` : ''}</div></a>`; }).join('')}
+            const rd = lessonRead(u.id) || u.tries;
+            return `<a class="pset ${u.passed ? 'done' : ''}" href="#/prep/lesson/${u.id}"><div class="row between"><span class="sic">${SECTION[sec].ic}</span>${u.tries ? starsHTML(u.stars) : '<span class="chip gray">Baru</span>'}</div><small class="muted">${esc(SECTION[sec].id)}</small><b class="${isAr ? 'ar-inline' : ''}">${esc(u.title)}</b><div class="pset-steps"><span class="${rd ? 'ok' : ''}">📘 Materi${rd ? ' ✓' : ''}</span><span class="${u.tries ? 'ok' : ''}">📝 Kuis ${u.qcount} soal${u.passed ? ' ✓' : ''}</span></div><div class="row between mt8"><small class="muted">${rd ? (u.tries ? 'Ulangi materi atau kuis' : 'Lanjut ke kuis') : 'Mulai dari materi'}</small>${u.best != null ? `<b>${num(u.best)}</b>` : ''}</div></a>`; }).join('')}
             <a class="pset sim ${sim.ready ? '' : 'disabled'}" href="${sim.ready ? `#/sim/${lang}/${L.level}` : 'javascript:void(0)'}"><div class="row between"><span class="sic">⏱️</span>${sim.best ? cefrChip(cefrFromScore(Number(sim.best))) : ''}</div><small class="muted">Simulasi berskor</small><b>Simulasi ${E} ${esc(B.name)}</b><div class="row between mt8"><small class="muted">${Math.round((S.info?.sim_time_sec || 1800) / 60)} menit · 3 bagian</small>${sim.best ? `<b>${num(sim.best)}</b>` : ''}</div></a></div></div>`; }).join('')}</div>`;
     } else if (t === 'sim') {
       const cuts = TEST_INFO[lang].cuts.map((c) => [c[0], c[1]]).reverse();
       el.innerHTML = `<div class="grid g2">${BAND_LIST.map((b) => `<div class="card simcard b${b}"><div class="row between"><h3 class="mb0">Simulasi ${esc(BANDS[b].name)}</h3>${cefrChip(BANDS[b].cefr, 'Target')}</div><p class="muted" style="font-size:14px">${esc((lang === 'ar' && BANDS[b].d_ar) || BANDS[b].d)} Satu set acak dari setiap bagian (menyimak, struktur, bacaan), ${Math.round((S.info?.sim_time_sec || 1800) / 60)} menit.</p><a class="btn w100" href="#/sim/${lang}/${b}">Mulai simulasi →</a></div>`).join('')}</div>
         <div class="card mt16"><div class="card-h"><h3>Perkembangan skor simulasi</h3><small>garis putus = batas CEFR (ETS · TOEFL ITP)</small></div>${trendSVG(sims.map((s) => ({ score: Number(s.extra?.total) || 0 })), { cuts, max: 677, w: 1100, h: 230 })}</div>
         <div class="card mt16"><h3>Riwayat simulasi</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Waktu</th><th>Jenjang</th>${SEC_ORDER.map((s) => `<th class="num">${esc(SECTION[s].id)}</th>`).join('')}<th class="num">Skor</th><th>CEFR</th><th></th></tr></thead><tbody>${sims.slice().reverse().map((s) => `<tr><td>${fmtDT(s.at)}</td><td>${esc(BANDS[s.level]?.name || s.level)}</td>${SEC_ORDER.map((k) => { const x = s.extra?.sections?.[k]; return `<td class="num">${x ? `${x.scaled} <small class="muted">(${x.correct}/${x.total})</small>` : '–'}</td>`; }).join('')}<td class="num"><b>${num(s.extra?.total)}</b></td><td>${s.extra?.cefr ? cefrChip(s.extra.cefr) : ''}</td><td><a class="btn ghost sm" href="#/review/${s.id}">Pembahasan</a></td></tr>`).join('') || '<tr><td colspan="8" class="empty">Belum ada simulasi.</td></tr>'}</tbody></table></div>
-        <small class="muted">Skor dihitung dari jumlah benar tiap bagian ke skala 31–68 (gaya TOEFL ITP/TOAFL), lalu total = rata-rata bagian × 10. Batas atas jenjang Dasar 500, Menengah 580, Lanjut 610 (B2), Mahir 677 (C1). Ini prediksi latihan, bukan skor resmi.</small></div>`;
+        <small class="muted">Skor dihitung dari jumlah benar tiap bagian ke skala 31–68 (gaya TOEFL ITP/TOAFL), lalu total = rata-rata bagian × 10. Batas atas jenjang Dasar 500, Menengah 580, Lanjut 610 (B2), Mahir 677 (C1). Simulasi latihan memakai soal dari set latihan dan boleh diulang; untuk nilai patokan resmi lab, ikuti <a href="#/prep/${lang}/bench">Ujian patokan</a>.</small></div>`;
+    } else if (t === 'bench') {
+      benchTab(el, lang, map.bench || {});
     } else if (t === 'guide') {
       const G = PREP_GUIDE[lang];
       el.innerHTML = `<div class="grid g3">${SEC_ORDER.map((s) => `<div class="card guide"><div class="row"><span class="sic big">${SECTION[s].ic}</span><div><h3 class="mb0">${esc(SECTION[s].id)}</h3><small class="${isAr ? 'ar-inline' : 'muted'}">${esc(SECTION[s][lang])}</small></div></div>
@@ -522,7 +525,7 @@ route(/^\/prep\/(ar|en)(?:\/(map|sim|guide|about))?$/, async (lang, tab = 'map')
     }
   };
   $$('[data-pp]').forEach((b) => { b.onclick = () => draw(b.dataset.pp); });
-  draw(['map', 'sim', 'guide', 'about'].includes(tab) ? tab : 'map');
+  draw(['map', 'sim', 'bench', 'guide', 'about'].includes(tab) ? tab : 'map');
 });
 route(/^\/sim\/(ar|en)\/([1-4])$/, (lang, lv) => practice({ p_kind: 'sim', p_lang: lang, p_level: Number(lv) }));
 
