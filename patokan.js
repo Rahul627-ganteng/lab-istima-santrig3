@@ -24,16 +24,18 @@ const lessonRead = (id) => lsGet(`lab_lesson_${id}`) === '1';
 const AR_CH = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/;
 const AR_RUN = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+(?:[\s،؛…()\-/.]+[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+)*/g;
 function arShare(s) {
-  const t = String(s || '').replace(/[\s\d\p{P}\p{S}]/gu, ''); if (!t) return 0;
+  const t = String(s || '').replace(/\[\[[^:\]]+:/g, '').replace(/[\s\d\p{P}\p{S}\p{M}\u0640]/gu, ''); if (!t) return 0;
   let n = 0; for (const c of t) if (AR_CH.test(c)) n++;
   return n / [...t].length;
 }
 function mdInline(s) {
-  let h = esc(s);
+  if (isRtl(s)) s = String(s).replace(/→/g, '←');
+  let h = esc(s).replace(/\[\[([A-Dأبجد]):([^\]]+)\]\]/g, (m, k, w) => `<u class="ls-u">${w}<sub>${k}</sub></u>`);
   if (AR_CH.test(h)) h = h.replace(AR_RUN, (m) => `<bdi class="arw" lang="ar">${m}</bdi>`);
   return h.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*\w])\*(?!\s)([^*\n]+?)\*(?!\*)/g, '$1<i>$2</i>');
 }
-const dirCls = (s) => (arShare(s) > 0.55 ? ' class="arx" dir="rtl"' : ' dir="auto"');
+const isRtl = (s) => { const m = String(s || '').replace(/\[\[[^:\]]+:/g, '').match(/\p{L}/u); return !!m && AR_CH.test(m[0]) && arShare(s) > 0.6; };
+const dirCls = (s) => (isRtl(s) ? ' class="arx" dir="rtl"' : ' dir="auto"');
 function mdTable(rows) {
   const cells = (r) => r.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
   const body = rows.filter((r) => !/^\|[\s:|-]+\|?$/.test(r));
@@ -51,7 +53,7 @@ function mdCek(lines, lang, base) {
   });
   const keys = lang === 'ar' ? ['أ', 'ب', 'ج', 'د'] : ['A', 'B', 'C', 'D'];
   return `<div class="ls-cek"><div class="ls-cek-h">✅ Cek pemahaman <small>pilih jawaban, penjelasan muncul setelahnya</small></div>${items.map((it, n) => `<div class="ls-ci" data-ci="${base + n}"><p class="ls-cq"${dirCls(it.q)}><b>${base + n + 1}.</b> ${mdInline(it.q)}</p>
-    <div class="ls-co">${it.o.map((o, i) => `<button type="button" class="ls-opt${arShare(o.t) > 0.55 ? ' arx' : ''}" data-ok="${o.ok ? 1 : 0}" dir="${arShare(o.t) > 0.55 ? 'rtl' : 'ltr'}"><span class="k">${keys[i] || i + 1}</span><span dir="auto">${mdInline(o.t)}</span></button>`).join('')}</div>
+    <div class="ls-co">${it.o.map((o, i) => `<button type="button" class="ls-opt${isRtl(o.t) ? ' arx' : ''}" data-ok="${o.ok ? 1 : 0}" dir="${isRtl(o.t) ? 'rtl' : 'ltr'}"><span class="k">${keys[i] || i + 1}</span><span dir="auto">${mdInline(o.t)}</span></button>`).join('')}</div>
     <div class="ls-ce hidden"${dirCls(it.ex)}>${mdInline(it.ex)}</div></div>`).join('')}</div>`;
 }
 function mdLesson(src, lang) {
@@ -79,7 +81,7 @@ function mdLesson(src, lang) {
         out += `<${ol ? 'ol' : 'ul'} class="ls-list">${it.map((x) => `<li${dirCls(x)}>${mdInline(x)}</li>`).join('')}</${ol ? 'ol' : 'ul'}>`; continue;
       }
       const buf = []; while (i < lines.length && lines[i].trim() && !STOP.test(lines[i].trim())) buf.push(lines[i++].trim());
-      const p = buf.join(' '); out += `<p${dirCls(p)}>${mdInline(p)}</p>`;
+      out += buf.length > 1 ? `<p class="ls-lines">${buf.map((x) => `<span${dirCls(x)}>${mdInline(x)}</span>`).join('')}</p>` : `<p${dirCls(buf[0])}>${mdInline(buf[0])}</p>`;
     }
     return out;
   };

@@ -1027,7 +1027,7 @@ body[data-paper$="-l"] .ba-doc{width:330mm;min-height:215mm}
 .lsn-cta{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:18px;border:2px solid var(--b200);background:linear-gradient(135deg,#fff,var(--b50));scroll-margin-top:90px}
 .lsn-cta-ic{font-size:40px}.lsn-cta .btn.disabled{opacity:.5}
 .check.pulse{animation:goqp 1.2s ease-in-out 1;border-color:var(--b500)}
-@media (max-width:900px){.lsn{grid-template-columns:1fr}.lsn-toc{position:static}.lsn-toc-in a[data-to^="ls"]:not([data-cta]){display:none}.lsn-body{padding:18px}.lsn-stat{width:100%}.lsn-stat>div{flex:1}}
+@media (max-width:900px){.lsn{grid-template-columns:minmax(0,1fr)}.lsn-toc{position:static}.lsn-toc-in a[data-to^="ls"]:not([data-cta]){display:none}.lsn-body{padding:18px}.lsn-stat{width:100%}.lsn-stat>div{flex:1}}
 
 .bx-stat{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:18px 20px;border-radius:var(--r);border:1px solid var(--line);background:#fff;box-shadow:var(--sh-sm)}
 .bx-stat .ic{font-size:30px}.bx-stat p{color:var(--muted);font-size:14px}
@@ -1105,3 +1105,34 @@ body.bx-mode{background:#5B6B86}body.bx-mode #app{display:none}
   .bx-sheet{box-shadow:none;break-after:page;page-break-after:always;margin:0;min-height:297mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .bx-sheet:last-child{break-after:auto;page-break-after:auto}
 }
+
+/* ===== Pustaka materi TOEFL/TOAFL ===== */
+.lib-banner{display:flex;gap:14px;align-items:center;text-decoration:none!important;color:inherit;border:1.5px solid var(--b200);background:linear-gradient(135deg,#fff,var(--b50))}
+.lib-banner b{display:block;color:var(--b900);font-size:16px}.lib-banner:hover{border-color:var(--b500)}
+.lib-head{display:flex;gap:18px;align-items:center;flex-wrap:wrap;background:linear-gradient(135deg,#fff,var(--b50));border:1.5px solid var(--b200)}
+.lib-head-ic{font-size:34px;width:60px;height:60px;border-radius:18px;display:grid;place-items:center;background:var(--b100);flex:none}
+.lib-tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:16px 0}
+.lib-chips{display:flex;gap:6px;flex-wrap:wrap;flex:1}
+.lib-chips button{padding:8px 13px;border-radius:12px;border:1px solid var(--line);background:#fff;font:inherit;font-weight:700;font-size:13.5px;color:var(--ink2);cursor:pointer}
+.lib-chips button small{color:var(--muted);font-weight:600;margin-left:2px}
+.lib-chips button.on{background:var(--b600);border-color:var(--b600);color:#fff}.lib-chips button.on small{color:var(--b100)}
+.lib-q{max-width:340px;min-width:220px}
+.lib-sec{margin-bottom:22px}
+.lib-sec-h{display:flex;gap:12px;align-items:center;margin-bottom:10px;padding-bottom:8px;border-bottom:2px solid var(--b100)}
+.lib-sec-ic{font-size:24px;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--b50);border:1px solid var(--b200)}
+.lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.lib-card{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:var(--r);background:#fff;border:1px solid var(--line);box-shadow:var(--sh-sm);text-decoration:none!important;color:inherit;transition:.15s}
+.lib-card:hover{border-color:var(--b400);transform:translateY(-2px);box-shadow:var(--sh)}
+.lib-card b{font-size:15px;color:var(--b950);line-height:1.3;margin-top:4px}
+.lib-card.done{background:linear-gradient(135deg,#fff,#F2FBF7);border-color:#BFE7D6}
+.lib-no{font-weight:800;font-size:13px;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:var(--b100);color:var(--b700)}
+.lib-card.done .lib-no{background:var(--ok);color:#fff}
+.ok-t{color:var(--ok);font-weight:700}
+.chip.lib-lv{font-size:11.5px}.chip.lib-lv.lv1{background:#E2F6EE;color:#0E7F55}.chip.lib-lv.lv2{background:var(--b100);color:var(--b700)}.chip.lib-lv.lv3{background:#ECE8FF;color:#4B3BC4}.chip.lib-lv.lv4{background:#FFF1C9;color:#8A5A00}
+.lib-nav{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;font-weight:700;font-size:14px}
+.lib-nav a{color:var(--b700)}
+u.ls-u{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:var(--b500)}
+u.ls-u sub{font-size:.62em;font-weight:800;color:var(--b600);margin-inline-start:2px;text-decoration:none;display:inline-block}
+@media (max-width:680px){.lib-q{max-width:none;width:100%}.lib-head .btn{width:100%}}
+.lsn-body{min-width:0}.lsn-body .tbl-wrap{overflow-x:auto;max-width:100%}
+.ls-lines>span{display:block}.ls-lines>span.arx{text-align:right}
