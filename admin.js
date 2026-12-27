@@ -20,7 +20,7 @@ function admShell(active, title, inner, actions = '') {
   const L = [
     ['sec', 'Ringkasan'], ['dashboard', '📊', 'Dashboard'], ['progress', '📈', 'Perkembangan santri'],
     ['sec', 'Peserta'], ['students', '👥', 'Santri, guru & umum'], ['rombel', '🏫', 'Rekap rombel'], ['attendance', '📋', 'Kehadiran'], ['photos', '🖼️', 'Foto profil'], ['waves', '🗂️', 'Gelombang & kursus'], ['schedules', '📅', 'Jadwal latihan'],
-    ['sec', 'Materi'], ['materials', '🎬', 'Materi & soal'], ['voices', '🔊', 'Suara ElevenLabs'],
+    ['sec', 'Materi'], ['materials', '🎬', 'Materi & soal'], ['present', '📽️', 'Presentasi pustaka'], ['voices', '🔊', 'Suara ElevenLabs'],
     ['sec', 'Penilaian'], ['bench', '🎓', 'Ujian patokan'], ['review', '✍️', 'Koreksi esai'], ['scores', '📝', 'Nilai'], ['minutes', '🧾', 'Berita acara & laporan'], ['gallery', '📸', 'Galeri acara'], ['reports', '📑', 'Laporan & evaluasi'], ['certificates', '🎓', 'Sertifikat'], ['export', '⬇️', 'Ekspor semua data'],
     ['sec', 'Sistem'], ['settings', '⚙️', 'Pengaturan']
   ];
@@ -883,7 +883,7 @@ route(/^\/admin\/voices$/, async () => {
   };
   const all = $('#ttsAll');
   if (all) all.onclick = async () => {
-    if (!confirm(`Buat ${jobs.length} berkas kerja suara (± ${num(need)} karakter kuota ElevenLabs)?`)) return;
+    if (!(await confirmBox(`Buat ${jobs.length} berkas kerja suara (± ${num(need)} karakter kuota ElevenLabs)?`, 'Ya, buat suara'))) return;
     let stop = false; let done = 0; let ok = 0; let fails = 0;
     const halt = $('#ttsHalt'); halt.classList.remove('hidden'); halt.onclick = () => { stop = true; halt.disabled = true; };
     all.disabled = true; $('#ttsProg').classList.remove('hidden');
@@ -1163,6 +1163,26 @@ function pgAgo(r) { const d = pgDays(r); if (d == null) return 'belum pernah'; i
 function pgFilters() { try { return { kelas: '', rombel: '', seg: 'all', sort: 'progress', dir: 'desc', q: '', ...JSON.parse(localStorage.getItem('lab_pg_f') || '{}') }; } catch { return { kelas: '', rombel: '', seg: 'all', sort: 'progress', dir: 'desc', q: '' }; } }
 const pgSave = (f) => { try { localStorage.setItem('lab_pg_f', JSON.stringify(f)); } catch { /* */ } };
 
+/* ---------- presentasi pustaka TOEFL & TOAFL untuk TV lab (tanpa sesi santri) ---------- */
+const ADM_PZ = { lv: 'all' };
+route(/^\/admin\/present(?:\/(ar|en))?$/, async (lang = 'ar') => {
+  if (!needAdmin()) return; await loadAdm();
+  admShell('present', 'Presentasi pustaka TOEFL & TOAFL', spinner());
+  let P; try { P = await loadPustaka(lang); } catch (e) { body().innerHTML = `<div class="card empty">${esc(e.message)}</div>`; return; }
+  const E = examName(lang);
+  const draw = () => {
+    body().innerHTML = `<div class="card lib-head"><div class="lib-head-ic">📽️</div><div style="flex:1;min-width:240px"><h2 class="mb0">Presentasi materi ${E}</h2>
+        <p class="muted mb0">${P.flat.length} topik pustaka ${E} siap ditayangkan di TV lab. Slide disusun otomatis dari materi: judul dan kriteria level, peta pelajaran, isi per bagian, cek pemahaman interaktif, dan rangkuman. Tombol: ← → pindah slide, F layar penuh, G daftar slide, Esc keluar.</p></div>
+        <div class="row" style="gap:8px">${[['ar', 'TOAFL · Arab'], ['en', 'TOEFL · Inggris']].map(([k, n]) => `<a class="btn ${k === lang ? '' : 'ghost'}" href="#/admin/present/${k}">${n}</a>`).join('')}</div></div>
+      ${libLvLegend(P.flat, ADM_PZ.lv, 'data-alv')}
+      ${P.skills.map((s) => { const ts = s.topics.filter((t) => ADM_PZ.lv === 'all' || String(t.level) === ADM_PZ.lv); if (!ts.length) return '';
+        return `<div class="card mt16"><h3>${s.ic} ${esc(s.name)} <small class="muted">${ts.length} topik</small></h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>No</th><th>Topik</th><th>Level</th><th>Skor target</th><th>Durasi</th><th></th></tr></thead><tbody>
+          ${ts.map((t) => `<tr><td>${P.flat.indexOf(t) + 1}</td><td><b>${esc(t.title)}</b><br><small class="muted">${esc(t.sub)}</small></td><td>${libLvChip(t.level)}</td><td>${LIB_CRIT[t.level].score}<br><small class="muted">${esc(LIB_CRIT[t.level].tier)} · ${esc(LIB_CRIT[t.level].kelas)}</small></td><td>${t.min} menit</td>
+            <td><a class="btn sm" href="#/present/${lang}/${t.id}">🎬 Presentasikan</a></td></tr>`).join('')}</tbody></table></div></div>`; }).join('')}`;
+    $$('[data-alv]', body()).forEach((b) => { b.onclick = () => { ADM_PZ.lv = b.dataset.alv; draw(); }; });
+  };
+  draw();
+});
 route(/^\/admin\/progress$/, async () => {
   if (!needAdmin()) return; await loadAdm();
   admShell('progress', 'Perkembangan santri', spinner(), '<button class="btn ghost sm" id="pgCsv">⬇️ CSV</button><button class="btn ghost sm" id="pgRe">↻ Muat ulang</button>');
