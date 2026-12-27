@@ -4,7 +4,21 @@
 
 const A = { st: null, units: {}, waves: null };
 function needAdmin() { if (!S.admTok) { go('/admin'); return false; } return true; }
-async function loadAdm() { if (!S.adm) S.adm = await rpc('lab_admin_me', { p_token: S.admTok }); return S.adm; }
+async function loadAdm() {
+  if (!S.adm) S.adm = await rpc('lab_admin_me', { p_token: S.admTok });
+  if (!S._simbank && S.adm && S.adm.role === 'admin') { S._simbank = true; await ensureSimBank(); }
+  return S.adm;
+}
+// pasang bank soal simulasi TOAFL/TOEFL bawaan (data/simbank.json) sekali saja, saat admin pertama kali membuka panel
+async function ensureSimBank() {
+  try {
+    const st = await admRpc('lab_admin_simbank_state');
+    if (st.installed) return;
+    const pack = await (await fetch('data/simbank.json', { cache: 'no-store' })).json();
+    const r = await admRpc('lab_admin_import_simbank', { p_data: pack });
+    toast(`Bank soal simulasi TOAFL/TOEFL dipasang: ${r.units} set, ${r.questions} soal.`, 'ok');
+  } catch (e) { console.warn('simbank', e); }
+}
 const isAdmin = () => S.adm && S.adm.role === 'admin';
 async function admRpc(fn, params = {}) { return rpc(fn, { p_token: S.admTok, ...params }); }
 async function getWaves(force) { if (!A.waves || force) A.waves = await admRpc('lab_admin_waves'); return A.waves; }
@@ -428,16 +442,16 @@ route(/^\/admin\/schedules$/, async () => {
 });
 
 /* ---------- materi & soal ---------- */
-route(/^\/admin\/materials(?:\/(istima|imla|prep|bench))?(?:\/(ar|en))?(?:\/(\d))?$/, async (track = 'istima', lang = 'ar', lv = '1') => {
+route(/^\/admin\/materials(?:\/(istima|imla|prep|bench|sim))?(?:\/(ar|en))?(?:\/(\d))?$/, async (track = 'istima', lang = 'ar', lv = '1') => {
   if (!needAdmin()) return; await loadAdm();
   track = track || 'istima'; lang = lang || 'ar'; lv = Number(lv || 1);
   admShell('materials', 'Materi & soal', spinner(), `<a class="btn sm" href="#/admin/unit/new/${track}/${lang}/${lv}">+ Stage baru</a>`);
   const rows = await admRpc('lab_admin_units', { p_lang: lang, p_level: lv, p_track: track });
-  const tabs = [['istima', 'ar', "Istima' Arab"], ['istima', 'en', 'Listening Inggris'], ['imla', 'ar', "Imla' Roqmi"], ['imla', 'en', 'Digital Dictation'], ['prep', 'ar', 'TOAFL'], ['prep', 'en', 'TOEFL'], ['bench', 'ar', '🎓 Bank TOAFL'], ['bench', 'en', '🎓 Bank TOEFL']];
-  const prep = track === 'prep' || track === 'bench'; const lvList = prep ? BAND_LIST : LEVELS;
+  const tabs = [['istima', 'ar', "Istima' Arab"], ['istima', 'en', 'Listening Inggris'], ['imla', 'ar', "Imla' Roqmi"], ['imla', 'en', 'Digital Dictation'], ['prep', 'ar', 'TOAFL'], ['prep', 'en', 'TOEFL'], ['bench', 'ar', '🎓 Bank TOAFL'], ['bench', 'en', '🎓 Bank TOEFL'], ['sim', 'ar', '🎲 Simulasi TOAFL'], ['sim', 'en', '🎲 Simulasi TOEFL']];
+  const prep = track === 'prep' || track === 'bench' || track === 'sim'; const lvList = prep ? BAND_LIST : LEVELS;
   const qt = (r) => Object.entries(r.qtypes || {}).map(([k, v]) => `<span class="chip gray" title="${esc(QTYPE[k] || k)}">${esc((QTYPE[k] || k).split(' ')[0])} ${v}</span>`).join(' ');
   body().innerHTML = `<div class="row between mb16"><div class="lang-tabs">${tabs.map(([t, l, n]) => `<button data-t="${t}" data-l="${l}" class="${t === track && l === lang ? 'on' : ''}">${n}</button>`).join('')}</div><div class="lang-tabs">${lvList.map((l) => `<button data-v="${l}" class="${l === lv ? 'on' : ''}">${esc(prep ? `Jenjang ${BANDS[l].name} (${BANDS[l].cefr})` : LV6[l].name)}</button>`).join('')}</div></div>
-    <div class="card soft mb16" style="padding:12px 16px;font-size:14px">${rows.filter((r) => r.published).length} ${prep ? 'set' : 'stage'} tampil · ${rows.reduce((s, r) => s + Number(r.qcount), 0)} ${track === 'imla' ? 'butir dikte' : 'soal'}. ${track === 'bench' ? 'Bank soal Ujian Patokan: soal di sini hanya muncul di Ujian Patokan (tidak bisa dibuka sebagai latihan). Jenjang menentukan bobot nilai (Dasar 1 sampai Mahir 4). Ujian mengambil semua soal bank per bagian; bagian yang kosong memakai soal latihan. Set Menyimak memakai teks simakan (buat suaranya di menu Suara ElevenLabs).' : prep ? 'Jalur persiapan TOAFL/TOEFL: tiap set punya Materi pelajaran yang tampil sebelum kuis; tiap jenjang berisi set Menyimak, Struktur, dan Bacaan (semua terbuka). Simulasi mengambil satu set acak per bagian dari jenjang yang dipilih. Set Menyimak memakai teks simakan (suara ElevenLabs atau suara peramban); set Bacaan memakai kolom “Teks bacaan”.' : `Setiap level berisi 5 stage; urutan stage = kolom #. Stage yang disembunyikan tidak dihitung dalam aturan buka-kunci.${track === 'istima' ? ' Stage tanpa video/audio memakai teks simakan (dibacakan mesin suara) atau dibacakan ustadz.' : ' Teks dikte dibacakan mesin suara peramban; rekaman ustadz per butir bisa ditambahkan di editor.'}`}</div>
+    <div class="card soft mb16" style="padding:12px 16px;font-size:14px">${rows.filter((r) => r.published).length} ${prep ? 'set' : 'stage'} tampil · ${rows.reduce((s, r) => s + Number(r.qcount), 0)} ${track === 'imla' ? 'butir dikte' : 'soal'}. ${track === 'sim' ? 'Bank soal simulasi: terpisah dari set latihan dan dari bank Ujian Patokan. Setiap simulasi mengambil acak 4 percakapan pendek (set Menyimak berisi 1 soal), 1 percakapan panjang atau ceramah (set Menyimak berisi lebih dari 1 soal), 5 soal melengkapi dan 5 soal mencari kesalahan dari set Struktur, serta 2 set Bacaan. Soal yang pernah didapat santri muncul paling akhir. Set Menyimak memakai teks simakan (buat suaranya di menu Suara ElevenLabs).' : track === 'bench' ? 'Bank soal Ujian Patokan: soal di sini hanya muncul di Ujian Patokan (tidak bisa dibuka sebagai latihan). Jenjang menentukan bobot nilai (Dasar 1 sampai Mahir 4). Ujian mengambil semua soal bank per bagian; bagian yang kosong memakai soal latihan. Set Menyimak memakai teks simakan (buat suaranya di menu Suara ElevenLabs).' : prep ? 'Jalur persiapan TOAFL/TOEFL: tiap set punya Materi pelajaran yang tampil sebelum kuis; tiap jenjang berisi set Menyimak, Struktur, dan Bacaan (semua terbuka). Simulasi mengambil satu set acak per bagian dari jenjang yang dipilih. Set Menyimak memakai teks simakan (suara ElevenLabs atau suara peramban); set Bacaan memakai kolom “Teks bacaan”.' : `Setiap level berisi 5 stage; urutan stage = kolom #. Stage yang disembunyikan tidak dihitung dalam aturan buka-kunci.${track === 'istima' ? ' Stage tanpa video/audio memakai teks simakan (dibacakan mesin suara) atau dibacakan ustadz.' : ' Teks dikte dibacakan mesin suara peramban; rekaman ustadz per butir bisa ditambahkan di editor.'}`}</div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Judul</th><th>Sumber</th><th>Media</th><th>Isi</th><th class="num">Dikerjakan</th><th class="num">Rata-rata</th><th>Status</th></tr></thead><tbody>
     ${rows.length ? rows.map((u) => `<tr class="click" data-id="${u.id}"><td><b>${u.seq}</b></td><td class="${lang === 'ar' ? 'ar-inline' : ''}">${esc(u.title)}${u.title_id ? `<br><small class="muted" style="font-family:var(--font)">${esc(u.title_id)}</small>` : ''}</td><td><small>${esc(u.source_name)}</small></td><td>${prep ? `<span class="chip">${SECTION[u.section]?.ic || ''} ${esc(SECTION[u.section]?.id || '–')}</span>${u.has_tts ? ' <span class="chip gray">🔊</span>' : ''}${u.has_passage ? ' <span class="chip gray">📖</span>' : ''}` : track === 'imla' ? '<span class="chip">🔊 Suara</span>' : u.video_path ? '<span class="chip ok">Diunggah</span>' : u.video_url ? '<span class="chip">Tautan</span>' : u.has_tts ? '<span class="chip">🔊 Teks</span>' : '<span class="chip warn">📖 Dibacakan</span>'}</td><td>${qt(u)}</td><td class="num">${num(u.attempts)}</td><td class="num">${num(u.avg, 1)}</td><td>${u.published ? '<span class="chip ok">Tampil</span>' : '<span class="chip gray">Disembunyikan</span>'}</td></tr>`).join('') : '<tr><td colspan="8" class="empty">Belum ada stage di level ini.</td></tr>'}</tbody></table></div>`;
   $$('[data-t]').forEach((b) => { b.onclick = () => go(`/admin/materials/${b.dataset.t}/${b.dataset.l}/${lv}`); });
@@ -522,18 +536,18 @@ async function uploadToUnit(unitId, file) {
   });
   return sign.path;
 }
-route(/^\/admin\/unit\/(new)\/(istima|imla|prep|bench)\/(ar|en)\/(\d)$|^\/admin\/unit\/(\d+)$/, async (isNew, ntrack, nlang, nlv, uid) => {
+route(/^\/admin\/unit\/(new)\/(istima|imla|prep|bench|sim)\/(ar|en)\/(\d)$|^\/admin\/unit\/(\d+)$/, async (isNew, ntrack, nlang, nlv, uid) => {
   if (!needAdmin()) return; await loadAdm();
   admShell('materials', isNew ? 'Stage baru' : 'Ubah stage', spinner());
   let u, qs;
   if (isNew) { const ex = await admRpc('lab_admin_units', { p_lang: nlang, p_level: Number(nlv), p_track: ntrack }); u = { track: ntrack, lang: nlang, level: Number(nlv), seq: (ex.reduce((m, x) => Math.max(m, x.seq), 0) + 1), vocab: [], published: true, source_name: ntrack === 'imla' ? 'Tim Laboratorium Bahasa' : '', source_url: '' }; qs = []; }
   else { const d = await admRpc('lab_admin_unit', { p_id: Number(uid) }); u = d.unit; qs = d.questions; }
-  const ar = u.lang === 'ar'; const imla = u.track === 'imla'; const isPrep = u.track === 'prep' || u.track === 'bench';
+  const ar = u.lang === 'ar'; const imla = u.track === 'imla'; const isPrep = u.track === 'prep' || u.track === 'bench' || u.track === 'sim';
   const vrow = (v = {}) => `<div class="row vrow"><select class="inp" data-v="type" style="width:auto;padding:6px 8px">${Object.entries(VTYPE).map(([k, n]) => `<option value="${k}" ${(v.type || 'mufradat') === k ? 'selected' : ''}>${n.split(' ')[0]}</option>`).join('')}</select><input class="inp ${ar ? 'ar' : ''}" data-v="term" value="${esc(v.term || '')}" placeholder="Kata / ungkapan / pola" style="flex:1.2"><input class="inp" data-v="meaning" value="${esc(v.meaning || '')}" placeholder="Arti (bahasa Indonesia)" style="flex:1"><input class="inp ${ar ? 'ar' : ''}" data-v="ex" value="${esc(v.ex || '')}" placeholder="Contoh (opsional)" style="flex:1"><button type="button" class="btn danger sm" data-vrm>×</button></div>`;
   const back = `#/admin/materials/${u.track}/${u.lang}/${u.level}`;
-  body().innerHTML = `<div class="crumb"><a href="${back}">Materi ${isPrep ? `${u.track === 'bench' ? 'Bank patokan ' : ''}${ar ? 'TOAFL' : 'TOEFL'}` : imla ? (ar ? "Imla' Roqmi" : 'Digital Dictation') : LANG[u.lang].name} · ${esc(isPrep ? `Jenjang ${BANDS[u.level]?.name || u.level}` : lvName(u.lang, u.level))}</a> › ${isNew ? 'Stage baru' : 'Stage ' + u.seq}</div>
+  body().innerHTML = `<div class="crumb"><a href="${back}">Materi ${isPrep ? `${u.track === 'bench' ? 'Bank patokan ' : u.track === 'sim' ? 'Bank simulasi ' : ''}${ar ? 'TOAFL' : 'TOEFL'}` : imla ? (ar ? "Imla' Roqmi" : 'Digital Dictation') : LANG[u.lang].name} · ${esc(isPrep ? `Jenjang ${BANDS[u.level]?.name || u.level}` : lvName(u.lang, u.level))}</a> › ${isNew ? 'Stage baru' : 'Stage ' + u.seq}</div>
   <div class="grid" style="grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)">
-    <div class="col"><div class="card"><h3>Informasi stage</h3><div class="grid g4"><label class="f">Jalur<select class="inp" id="u_track"><option value="istima" ${!imla && !isPrep ? 'selected' : ''}>Istima'</option><option value="imla" ${imla ? 'selected' : ''}>Imla' / Dictation</option><option value="prep" ${u.track === 'prep' ? 'selected' : ''}>TOAFL / TOEFL (latihan)</option><option value="bench" ${u.track === 'bench' ? 'selected' : ''}>Bank Ujian Patokan</option></select></label><label class="f">Bahasa<select class="inp" id="u_lang">${['ar', 'en'].map((l) => `<option value="${l}" ${u.lang === l ? 'selected' : ''}>${LANG[l].name}</option>`).join('')}</select></label><label class="f">Level<select class="inp" id="u_level">${levelOpts(u.level, '')}</select></label><label class="f">Stage ke-<input class="inp" type="number" min="1" id="u_seq" value="${u.seq}"></label></div>
+    <div class="col"><div class="card"><h3>Informasi stage</h3><div class="grid g4"><label class="f">Jalur<select class="inp" id="u_track"><option value="istima" ${!imla && !isPrep ? 'selected' : ''}>Istima'</option><option value="imla" ${imla ? 'selected' : ''}>Imla' / Dictation</option><option value="prep" ${u.track === 'prep' ? 'selected' : ''}>TOAFL / TOEFL (latihan)</option><option value="bench" ${u.track === 'bench' ? 'selected' : ''}>Bank Ujian Patokan</option><option value="sim" ${u.track === 'sim' ? 'selected' : ''}>Bank simulasi TOAFL/TOEFL</option></select></label><label class="f">Bahasa<select class="inp" id="u_lang">${['ar', 'en'].map((l) => `<option value="${l}" ${u.lang === l ? 'selected' : ''}>${LANG[l].name}</option>`).join('')}</select></label><label class="f">Level<select class="inp" id="u_level">${levelOpts(u.level, '')}</select></label><label class="f">Stage ke-<input class="inp" type="number" min="1" id="u_seq" value="${u.seq}"></label></div>
       <label class="f mt8">Judul (bahasa materi)<input class="inp ${ar ? 'ar' : ''}" id="u_title" value="${esc(u.title || '')}"></label>
       <label class="f mt8">Judul dalam bahasa Indonesia<input class="inp" id="u_title_id" value="${esc(u.title_id || '')}"></label>
       <label class="f mt8">${imla ? 'Fokus stage (ditampilkan ke santri)' : 'Petunjuk stage (opsional)'}<input class="inp" id="u_guide" value="${esc(u.guide || '')}" placeholder="${imla ? (ar ? 'mis. Bedakan ة dan ه di akhir kata' : 'mis. Bedakan there, their, dan they’re') : 'mis. Perhatikan jam dan hari yang disebut'}"></label>
@@ -1101,24 +1115,30 @@ async function openCertsFor(ids, label = '') {
   const m = modal({ title: `Sertifikat${label ? ' · ' + label : ''}`, wide: true, body: spinner() });
   try {
     let certs = [];
-    for (let i = 0; i < ids.length; i += 60) certs = certs.concat(await admRpc('lab_admin_certificates', { p_ids: ids.slice(i, i + 60) }));
-    const trackLab = (c) => trackFull(c.track, c.lang);
-    $('.modal-b', m.el).innerHTML = certs.length ? `<p class="muted">Sertifikat terbit otomatis untuk setiap level yang semua stagenya sudah lulus. Centang yang ingin dicetak. Setiap sertifikat dicetak dua halaman: depan (sertifikat) dan belakang (rapor perkembangan & arah selanjutnya).</p>
-      <div class="filters mb8"><label class="f">Jalur<select class="inp" id="cfT"><option value="">Semua</option>${TRACK_KEYS.map((t) => `<option value="${t.track}|${t.lang}">${esc(t.name)}</option>`).join('')}</select></label><label class="f">Level<select class="inp" id="cfL"><option value="">Semua</option>${LEVELS.map((l) => `<option value="${l}">${LV6[l].name}</option>`).join('')}</select></label><label class="check" style="align-self:end"><input type="checkbox" id="cfLast"> Hanya level tertinggi tiap jalur</label></div>
+    for (let i = 0; i < ids.length; i += 60) {
+      const part = ids.slice(i, i + 60);
+      const [a, b] = await Promise.all([admRpc('lab_admin_certificates', { p_ids: part }), admRpc('lab_admin_test_certs', { p_ids: part }).catch(() => [])]);
+      certs = certs.concat(a, b);
+    }
+    certs.forEach((c) => { c._k = `${c.type === 'test' ? 't' : 'l'}${c.id}`; });
+    const trackLab = (c) => (c.type === 'test' ? tcName(c) : trackFull(c.track, c.lang));
+    const jalurOf = (c) => (c.type === 'test' ? `test|${c.lang}` : `${c.track}|${c.lang}`);
+    $('.modal-b', m.el).innerHTML = certs.length ? `<p class="muted">Sertifikat level terbit untuk setiap level yang semua stagenya sudah lulus; sertifikat skor TOAFL/TOEFL terbit dari Ujian Patokan dan dari simulasi yang mencapai ambang jenjang. Centang yang ingin dicetak. Setiap sertifikat dicetak dua halaman: depan (sertifikat) dan belakang (rapor perkembangan & arah selanjutnya).</p>
+      <div class="filters mb8"><label class="f">Jalur<select class="inp" id="cfT"><option value="">Semua</option>${TRACK_KEYS.map((t) => `<option value="${t.track}|${t.lang}">${esc(t.name)}</option>`).join('')}<option value="test|ar">TOAFL (Patokan & simulasi)</option><option value="test|en">TOEFL (Patokan & simulasi)</option></select></label><label class="f">Level<select class="inp" id="cfL"><option value="">Semua</option>${LEVELS.map((l) => `<option value="${l}">${LV6[l].name}</option>`).join('')}</select></label><label class="check" style="align-self:end"><input type="checkbox" id="cfLast"> Hanya level tertinggi tiap jalur</label></div>
       <div class="tbl-wrap" style="max-height:420px"><table class="tbl"><thead><tr><th><input type="checkbox" id="cAll" checked></th><th>Nama</th><th>Kelas</th><th>Jalur</th><th>Level</th><th>CEFR</th><th>Tanggal capaian</th><th>Nomor</th></tr></thead><tbody id="cRows"></tbody></table></div>
-      <div class="row between mt16"><small class="muted" id="cCnt"></small><button class="btn" id="cPrint">🖨️ Siapkan cetak</button></div>` : '<div class="empty">Belum ada santri yang menuntaskan satu level pun. Sertifikat muncul otomatis setelah semua stage dalam satu level lulus.</div>';
+      <div class="row between mt16"><small class="muted" id="cCnt"></small><button class="btn" id="cPrint">🖨️ Siapkan cetak</button></div>` : '<div class="empty">Belum ada sertifikat. Sertifikat level muncul setelah semua stage dalam satu level lulus; sertifikat TOAFL/TOEFL muncul dari Ujian Patokan atau simulasi yang mencapai ambang jenjang.</div>';
     if (!certs.length) return;
     const draw = () => {
       const ft = $('#cfT', m.el).value; const fl = $('#cfL', m.el).value; const last = $('#cfLast', m.el).checked;
-      let list = certs.filter((c) => (!ft || `${c.track}|${c.lang}` === ft) && (!fl || String(c.level) === fl));
-      if (last) { const top = {}; list.forEach((c) => { const k = `${c.student.id}|${c.track}|${c.lang}`; if (!top[k] || top[k].level < c.level) top[k] = c; }); list = Object.values(top); }
-      $('#cRows', m.el).innerHTML = list.map((c) => `<tr><td><input type="checkbox" class="cck" value="${c.id}" checked></td><td>${esc(c.student.full_name)}</td><td>${esc(c.student.rombel || c.student.kelas || '')}</td><td>${esc(trackLab(c))}</td><td>${lvChip(c.lang, c.level)}</td><td>${cefrChip(LV_INTL[c.level].cefr, '')}</td><td>${fmtD(c.achieved_at)}</td><td><small>${esc(c.code)}</small></td></tr>`).join('');
+      let list = certs.filter((c) => (!ft || jalurOf(c) === ft) && (!fl || (c.type !== 'test' && String(c.level) === fl)));
+      if (last) { const top = {}; const rest = []; list.forEach((c) => { if (c.type === 'test') { rest.push(c); return; } const k = `${c.student.id}|${c.track}|${c.lang}`; if (!top[k] || top[k].level < c.level) top[k] = c; }); list = Object.values(top).concat(rest); }
+      $('#cRows', m.el).innerHTML = list.map((c) => `<tr><td><input type="checkbox" class="cck" value="${c._k}" checked></td><td>${esc(c.student.full_name)}</td><td>${esc(c.student.rombel || c.student.kelas || '')}</td><td>${esc(trackLab(c))}</td><td>${c.type === 'test' ? `<b>${num(c.total)}</b>` : lvChip(c.lang, c.level)}</td><td>${cefrChip(c.type === 'test' ? c.cefr : LV_INTL[c.level].cefr, '')}</td><td>${fmtD(c.type === 'test' ? c.taken_at : c.achieved_at)}</td><td><small>${esc(c.code)}</small></td></tr>`).join('');
       const upd = () => { $('#cCnt', m.el).textContent = `${$$('.cck:checked', m.el).length} dari ${list.length} dipilih`; };
       $$('.cck', m.el).forEach((x) => { x.onchange = upd; }); upd();
     };
     ['#cfT', '#cfL', '#cfLast'].forEach((sel) => { $(sel, m.el).onchange = draw; });
     $('#cAll', m.el).onchange = (e) => { $$('.cck', m.el).forEach((x) => { x.checked = e.target.checked; }); $('#cCnt', m.el).textContent = `${$$('.cck:checked', m.el).length} dipilih`; };
-    $('#cPrint', m.el).onclick = () => { const ids2 = new Set($$('.cck:checked', m.el).map((x) => Number(x.value))); const sel = certs.filter((c) => ids2.has(Number(c.id))); if (!sel.length) return toast('Pilih minimal satu sertifikat.', 'bad'); m.close(); printCerts(sel, `Sertifikat${label ? ' · ' + label : ''}`); };
+    $('#cPrint', m.el).onclick = () => { const ids2 = new Set($$('.cck:checked', m.el).map((x) => x.value)); const sel = certs.filter((c) => ids2.has(c._k)); if (!sel.length) return toast('Pilih minimal satu sertifikat.', 'bad'); m.close(); printCerts(sel, `Sertifikat${label ? ' · ' + label : ''}`); };
     draw();
   } catch (e) { m.close(); handleErr(e); }
 }
@@ -1128,7 +1148,7 @@ route(/^\/admin\/certificates$/, async () => {
   admShell('certificates', 'Sertifikat', spinner());
   const rows = await getRombels(true);
   const st = await admRpc('lab_admin_settings');
-  body().innerHTML = `<div class="grid g2"><div class="card"><h3>🎓 Cetak sertifikat per rombel</h3><p class="muted" style="font-size:14px">Sertifikat terbit otomatis bagi santri yang menuntaskan semua stage dalam satu level (Istima' Arab, Listening Inggris, Imla' Roqmi, atau Digital Dictation). Halaman depan berisi sertifikat dengan nomor verifikasi; halaman belakang berisi rapor perkembangan dan arah belajar selanjutnya.</p>
+  body().innerHTML = `<div class="grid g2"><div class="card"><h3>🎓 Cetak sertifikat per rombel</h3><p class="muted" style="font-size:14px">Sertifikat terbit otomatis bagi santri yang menuntaskan semua stage dalam satu level (Istima' Arab, Listening Inggris, Imla' Roqmi, atau Digital Dictation), serta sertifikat skor TOAFL/TOEFL dari setiap Ujian Patokan dan dari simulasi dengan skor terbaik per jenjang ≥ ${BAND_LIST.map((b) => SIM_CERT_MIN[b]).join(' / ')} (Dasar / Menengah / Lanjut / Mahir). Halaman depan berisi sertifikat dengan nomor verifikasi; halaman belakang berisi rapor perkembangan dan arah belajar selanjutnya.</p>
       <div class="filters"><label class="f" style="min-width:220px">Rombel<select class="inp" id="crb">${rows.map((r, i) => `<option value="${i}">Kelas ${r.kelas} · ${esc(r.rombel || 'tanpa rombel')} (${r.n})</option>`).join('')}</select></label><button class="btn" id="cgo">Tampilkan sertifikat</button></div>
       <h4 class="mt24">Cari satu santri</h4><div class="filters"><label class="f" style="flex:1"><input class="inp" id="cq" placeholder="Nama atau stambuk"></label><button class="btn ghost" id="cq2">Cari</button></div><div id="cqr" class="mt8"></div></div>
     <div class="card"><h3>✍️ Penanda tangan & tempat</h3><p class="muted" style="font-size:14px">Ditampilkan di semua sertifikat. Bisa diubah kapan saja; sertifikat yang dicetak ulang ikut berubah.</p>

@@ -451,7 +451,11 @@ async function renderProfilePage(tab = 'map') {
       bindBadgeGallery(el, p);
     } else if (t === 'certs') {
       el.innerHTML = spinner();
-      try { const certs = await rpc('lab_my_certificates', { p_token: S.token }); el.innerHTML = certListHTML(certs, p); bindCertList(el, certs); } catch (e) { handleErr(e); }
+      try {
+        const [certs, tcs] = await Promise.all([rpc('lab_my_certificates', { p_token: S.token }), rpc('lab_my_test_certs', { p_token: S.token }).catch(() => [])]);
+        el.innerHTML = `${testCertListHTML(tcs)}<div class="row between mt24 mb8"><h3 class="mb0">🏅 Sertifikat level Istima' & Imla'</h3><small class="muted">${certs.length} sertifikat</small></div>${certListHTML(certs, p)}`;
+        bindCertList(el, certs); bindTestCertList(el, tcs);
+      } catch (e) { handleErr(e); }
     } else {
       const P = me.progress || {};
       const lvRow = (key, lang) => ((P[key] || {}).levels || []).map((l) => `<div class="row between" style="padding:7px 0;border-bottom:1px solid var(--line2)"><span>${lvChip(lang, l.level)} <span class="ar-inline" style="color:var(--muted)">${LV6[l.level].ar}</span></span><span>${l.complete ? '<span class="chip ok">Tuntas ✓</span>' : l.open ? `<span class="chip">${l.passed}/${l.n} stage</span>` : '<span class="chip gray">🔒</span>'}</span></div>`).join('') || '<div class="empty">–</div>';
@@ -504,10 +508,10 @@ route(/^\/prep\/(ar|en)(?:\/(map|sim|bench|lib|guide|about))?$/, async (lang, ta
             <a class="pset sim ${sim.ready ? '' : 'disabled'}" href="${sim.ready ? `#/sim/${lang}/${L.level}` : 'javascript:void(0)'}"><div class="row between"><span class="sic">⏱️</span>${sim.best ? cefrChip(cefrFromScore(Number(sim.best))) : ''}</div><small class="muted">Simulasi berskor</small><b>Simulasi ${E} ${esc(B.name)}</b><div class="row between mt8"><small class="muted">${Math.round((S.info?.sim_time_sec || 1800) / 60)} menit · 3 bagian</small>${sim.best ? `<b>${num(sim.best)}</b>` : ''}</div></a></div></div>`; }).join('')}</div>`;
     } else if (t === 'sim') {
       const cuts = TEST_INFO[lang].cuts.map((c) => [c[0], c[1]]).reverse();
-      el.innerHTML = `<div class="grid g2">${BAND_LIST.map((b) => `<div class="card simcard b${b}"><div class="row between"><h3 class="mb0">Simulasi ${esc(BANDS[b].name)}</h3>${cefrChip(BANDS[b].cefr, 'Target')}</div><p class="muted" style="font-size:14px">${esc((lang === 'ar' && BANDS[b].d_ar) || BANDS[b].d)} Satu set acak dari setiap bagian (menyimak, struktur, bacaan), ${Math.round((S.info?.sim_time_sec || 1800) / 60)} menit.</p><a class="btn w100" href="#/sim/${lang}/${b}">Mulai simulasi →</a></div>`).join('')}</div>
+      el.innerHTML = `<div class="grid g2">${BAND_LIST.map((b) => `<div class="card simcard b${b}"><div class="row between"><h3 class="mb0">Simulasi ${esc(BANDS[b].name)}</h3>${cefrChip(BANDS[b].cefr, 'Target')}</div><p class="muted" style="font-size:14px">${esc((lang === 'ar' && BANDS[b].d_ar) || BANDS[b].d)} Soal diambil acak dari bank simulasi khusus (bukan dari set latihan): percakapan pendek, percakapan panjang atau ceramah, struktur, dan dua bacaan. Soal yang sudah pernah kamu dapat muncul paling akhir, jadi setiap simulasi berbeda. ${Math.round((S.info?.sim_time_sec || 1800) / 60)} menit.</p><div class="tc-note">🎓 Sertifikat simulasi: skor ≥ <b>${SIM_CERT_MIN[b]}</b>${(levels.find((L) => L.level === b)?.sim?.best || 0) >= SIM_CERT_MIN[b] ? ' · <b>sudah kamu raih ✓</b>' : ''}</div><a class="btn w100 mt8" href="#/sim/${lang}/${b}">Mulai simulasi →</a></div>`).join('')}</div>
         <div class="card mt16"><div class="card-h"><h3>Perkembangan skor simulasi</h3><small>garis putus = batas CEFR (ETS · TOEFL ITP)</small></div>${trendSVG(sims.map((s) => ({ score: Number(s.extra?.total) || 0 })), { cuts, max: 677, w: 1100, h: 230 })}</div>
         <div class="card mt16"><h3>Riwayat simulasi</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Waktu</th><th>Jenjang</th>${SEC_ORDER.map((s) => `<th class="num">${esc(SECTION[s].id)}</th>`).join('')}<th class="num">Skor</th><th>CEFR</th><th></th></tr></thead><tbody>${sims.slice().reverse().map((s) => `<tr><td>${fmtDT(s.at)}</td><td>${esc(BANDS[s.level]?.name || s.level)}</td>${SEC_ORDER.map((k) => { const x = s.extra?.sections?.[k]; return `<td class="num">${x ? `${x.scaled} <small class="muted">(${x.correct}/${x.total})</small>` : '–'}</td>`; }).join('')}<td class="num"><b>${num(s.extra?.total)}</b></td><td>${s.extra?.cefr ? cefrChip(s.extra.cefr) : ''}</td><td><a class="btn ghost sm" href="#/review/${s.id}">Pembahasan</a></td></tr>`).join('') || '<tr><td colspan="8" class="empty">Belum ada simulasi.</td></tr>'}</tbody></table></div>
-        <small class="muted">Skor dihitung dari jumlah benar tiap bagian ke skala 31–68 (gaya TOEFL ITP/TOAFL), lalu total = rata-rata bagian × 10. Batas atas jenjang Dasar 500, Menengah 580, Lanjut 610 (B2), Mahir 677 (C1). Simulasi latihan memakai soal dari set latihan dan boleh diulang; untuk nilai patokan resmi lab, ikuti <a href="#/prep/${lang}/bench">Ujian patokan</a>.</small></div>`;
+        <small class="muted">Skor dihitung dari jumlah benar tiap bagian ke skala 31–68 (gaya TOEFL ITP/TOAFL), lalu total = rata-rata bagian × 10. Batas atas jenjang Dasar 500, Menengah 580, Lanjut 610 (B2), Mahir 677 (C1). Simulasi memakai bank soal tersendiri yang terpisah dari set latihan dan boleh diulang; untuk nilai patokan resmi lab, ikuti <a href="#/prep/${lang}/bench">Ujian patokan</a>. Semua sertifikat ada di <a href="#/profile/certs">Profil › Sertifikat</a>.</small></div>`;
     } else if (t === 'bench') {
       benchTab(el, lang, map.bench || {});
     } else if (t === 'lib') {
@@ -539,7 +543,8 @@ function simResultHTML(x, lang) {
     <div class="ring sring"><svg width="140" height="140"><circle cx="70" cy="70" r="58" stroke="var(--b100)" stroke-width="12" fill="none"/><circle cx="70" cy="70" r="58" stroke="url(#srg)" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}" transform="rotate(-90 70 70)"/><defs><linearGradient id="srg"><stop offset="0" stop-color="#5B93F5"/><stop offset="1" stop-color="#1546A8"/></linearGradient></defs></svg><div class="v"><div><b>${num(x.total)}</b><small>skor ${examName(lang)}</small></div></div></div>
     <div style="flex:1;min-width:240px"><div class="row mb8">${cefrChip(x.cefr)}<span class="chip gray">Jenjang ${esc(BANDS[x.band]?.name || '')}</span><span class="chip gray">skala 310–${BANDS[x.band]?.max || 677}</span></div>
       <h3 class="mb0">${esc(CEFR[x.cefr]?.label || '')}</h3><p class="muted" style="font-size:14px">${esc(CEFR[x.cefr]?.can || '')}</p>
-      ${SEC_ORDER.map((s) => { const v = x.sections?.[s]; return v ? `<div class="skillbar"><span>${SECTION[s].ic} ${esc(SECTION[s].id)}</span><div class="bar"><i style="width:${Math.round(((v.scaled - 31) * 100) / 37)}%"></i></div><b>${v.scaled}</b></div>` : ''; }).join('')}</div></div></div>`;
+      ${SEC_ORDER.map((s) => { const v = x.sections?.[s]; return v ? `<div class="skillbar"><span>${SECTION[s].ic} ${esc(SECTION[s].id)}</span><div class="bar"><i style="width:${Math.round(((v.scaled - 31) * 100) / 37)}%"></i></div><b>${v.scaled}</b></div>` : ''; }).join('')}</div></div>
+    ${SIM_CERT_MIN[x.band] ? (Number(x.total) >= SIM_CERT_MIN[x.band] ? `<div class="tc-note ok">🎓 Skormu mencapai batas sertifikat simulasi jenjang ${esc(BANDS[x.band]?.name || '')} (≥ ${SIM_CERT_MIN[x.band]}). <a href="#/profile/certs">Lihat & cetak sertifikat →</a></div>` : `<div class="tc-note">🎓 Sertifikat simulasi jenjang ${esc(BANDS[x.band]?.name || '')} terbit bila skor terbaikmu mencapai <b>${SIM_CERT_MIN[x.band]}</b>. Kurang ${SIM_CERT_MIN[x.band] - Number(x.total)} poin lagi.</div>`) : ''}</div>`;
 }
 
 /* =====================================================================
@@ -606,7 +611,7 @@ function printCerts(list, title = 'Sertifikat') {
   const old = $('#certPrint'); if (old) old.remove();
   const box = document.createElement('div'); box.id = 'certPrint'; box.dir = 'ltr'; box.setAttribute('data-noi18n', ''); box.lang = 'id';
   box.innerHTML = `<div class="cp-bar no-print"><b>${esc(title)}</b><small>${list.length} sertifikat · ${list.length * 2} halaman A4 lanskap · cetak bolak-balik (flip on short edge)</small><span class="spacer"></span><label class="check"><input type="checkbox" id="cpBack" checked> Sertakan halaman belakang</label><button class="btn" id="cpPrint">🖨️ Cetak / simpan PDF</button><button class="btn ghost" id="cpClose">Tutup</button></div>
-    <div class="cp-pages">${list.map((c) => certFrontHTML(c) + certBackHTML(c)).join('')}</div>`;
+    <div class="cp-pages">${list.map((c) => (c.type === 'test' ? testCertFrontHTML(c) + testCertBackHTML(c) : certFrontHTML(c) + certBackHTML(c))).join('')}</div>`;
   document.body.appendChild(box); document.body.classList.add('cert-mode');
   const close = () => { box.remove(); document.body.classList.remove('cert-mode'); };
   $('#cpClose', box).onclick = close;
@@ -618,8 +623,11 @@ route(/^\/verify\/(.+)$/, async (code) => {
   app.innerHTML = `<div class="verify-wrap"><div class="card verify">${brandHTML('#/login')}<div id="vres" class="mt16">${spinner()}</div></div></div>`;
   try {
     const r = await rpc('lab_verify_cert', { p_code: code });
+    const rows = !r.valid ? [] : r.type === 'test'
+      ? [['Nomor', r.code], ['Nama', r.full_name], ['Kelas', r.kind === 'santri' ? (r.rombel || r.kelas || '–') : r.kind === 'guru' ? 'Guru' : 'Peserta umum'], ['Tes', `${examName(r.lang)} · ${r.test_kind === 'bench' ? 'Ujian Patokan' : `Simulasi Jenjang ${BANDS[r.band]?.name || r.band}`}`], ['Skor', `${r.total} · CEFR ${r.cefr || ''}`], ['Tanggal tes', fmtLong(r.achieved_at)], ['Berlaku sampai', fmtLong(r.valid_until)]]
+      : [['Nomor', r.code], ['Nama', r.full_name], ['Kelas', r.kind === 'santri' ? (r.rombel || r.kelas || '–') : r.kind === 'guru' ? 'Guru' : 'Peserta umum'], ['Capaian', `${LV6[r.level].name} · ${trackFull(r.track, r.lang)}`], ['Setara', `CEFR ${LV_INTL[r.level].cefr}`], ['Tanggal', fmtLong(r.achieved_at)]];
     $('#vres').innerHTML = r.valid ? `<div class="vok">✓</div><h2>Sertifikat asli</h2><p class="muted">Data berikut tercatat di ${esc(r.institution || 'Language Laboratory')}.</p>
-      <div class="col mt8">${[['Nomor', r.code], ['Nama', r.full_name], ['Kelas', r.kind === 'santri' ? (r.rombel || r.kelas || '–') : r.kind === 'guru' ? 'Guru' : 'Peserta umum'], ['Capaian', `${LV6[r.level].name} · ${trackFull(r.track, r.lang)}`], ['Setara', `CEFR ${LV_INTL[r.level].cefr}`], ['Tanggal', fmtLong(r.achieved_at)]].map(([k, v]) => `<div class="row between" style="border-bottom:1px solid var(--line2);padding:8px 0"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>`
+      <div class="col mt8">${rows.map(([k, v]) => `<div class="row between" style="border-bottom:1px solid var(--line2);padding:8px 0"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>`
       : `<div class="vbad">✕</div><h2>Sertifikat tidak ditemukan</h2><p class="muted">Periksa kembali nomor sertifikat: <b>${esc(code)}</b>.</p>`;
   } catch (e) { $('#vres').innerHTML = `<p class="muted">${esc(errMsg(e))}</p>`; }
 });

@@ -1276,3 +1276,30 @@ body.pz-on{overflow:hidden;background:#061430}
 .pz .pz-body.dense .pz-ag{gap:8px}.pz .pz-body.dense .pz-ag li{font-size:23px;padding:8px 14px;gap:14px}.pz .pz-body.dense .pz-ag li .n{width:40px;height:40px;font-size:19px}
 .pz .pz-body.dense .pz-crit{font-size:20px;padding:16px 22px;gap:9px}.pz .pz-body.dense .pz-crit-g b{font-size:21px}
 @media (max-width:680px){.page .lang-tabs{display:flex;max-width:100%;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.page .lang-tabs button{flex:0 0 auto;white-space:nowrap;padding:8px 14px}}
+
+/* ===== sertifikat skor TOAFL & TOEFL ===== */
+.tc-note{margin-top:10px;padding:9px 12px;border-radius:12px;background:var(--b50);border:1px dashed var(--b200);font-size:13.5px;color:var(--ink2)}
+.tc-note.ok{background:#F2FBF7;border:1px solid #BFE7D6;color:#0E5A3C}
+.tcard .tc-score{flex:none;width:62px;height:62px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--b600),var(--b900));color:#fff;box-shadow:0 6px 16px rgba(21,70,168,.3)}
+.tcard .tc-score b{font-size:20px;line-height:1}.tcard .tc-score small{font-size:10px;font-weight:700;opacity:.85;letter-spacing:.06em}
+.tcert .ctitle{font-size:30pt;margin-top:4mm}
+.tcert .ctitle-en{font-size:11pt;color:var(--b600);font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-top:.5mm}
+.tcert .cgive{margin-top:3mm}
+.tcert .cname{font-size:27pt}
+.tcert .cfor{margin-top:3mm}
+.tscore{display:flex;gap:3.5mm;align-items:stretch;justify-content:center;margin-top:3mm}
+.tsec,.ttotal{border:.35mm solid var(--b200);border-radius:3mm;padding:2mm 5mm;display:flex;flex-direction:column;align-items:center;min-width:40mm;background:#fff}
+.tsec small,.ttotal small{font-size:8pt;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.tsec b{font-size:22pt;color:var(--b800);line-height:1.1}.tsec span{font-size:8pt;color:var(--muted)}
+.ttotal{background:linear-gradient(135deg,var(--b700),var(--b950));border-color:var(--b800);min-width:46mm}
+.ttotal small{color:rgba(255,255,255,.8)}.ttotal b{font-size:28pt;color:#fff;line-height:1.05}.ttotal span{font-size:9pt;color:#fff;font-weight:800}
+.tcert .cintl{margin-top:3mm}
+.tbig{display:flex;flex-direction:column;align-items:center;justify-content:center;width:30mm;height:22mm;border-radius:3mm;background:linear-gradient(135deg,var(--b700),var(--b950));color:#fff}
+.tbig b{font-size:22pt;line-height:1}.tbig span{font-size:8.5pt;font-weight:800}
+.ttbl{width:100%;border-collapse:collapse;font-size:9pt}
+.ttbl th{text-align:left;font-size:7.5pt;text-transform:uppercase;letter-spacing:.04em;color:var(--b700);border-bottom:.4mm solid var(--b200);padding:1.2mm 1.5mm}
+.ttbl td{border-bottom:.25mm solid var(--line2);padding:1.4mm 1.5mm;vertical-align:top}.ttbl td small{font-size:7pt;color:var(--muted)}
+.ttbl tr.tsum td{background:var(--b50);border-bottom:none}
+.tmean{font-size:9pt;line-height:1.45;margin:0;color:var(--ink2)}
+.tcert .bsmall{font-size:7.5pt;line-height:1.4}
+.tcert .skillbar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
