@@ -537,7 +537,7 @@ async function mapPage(track, lang) {
     });
     if (track === 'istima' && L.exam) {
       const ex = L.exam;
-      nodes.push(`<a class="node exam ${ex.ready ? '' : 'disabled'}" href="${ex.ready ? `#/exam/${lang}/${lv}` : 'javascript:void(0)'}" style="text-decoration:none"><div class="row between"><span class="n">🏁</span>${ex.best != null ? `<b>${num(ex.best)}</b>` : ''}</div><small class="stg">${T('Ujian level')}</small><div class="t">${T('Ujian')} ${esc(lvName(lang, lv))}</div><div class="meta"><span>${ex.ready ? (ex.passed ? 'Lulus ✓' : T('Siap dikerjakan')) : T('Tuntaskan 5 stage')}</span><span>${ex.ready ? '⏱' : '🔒'}</span></div></a>`);
+      nodes.push(`<a class="node exam ${ex.ready ? '' : 'disabled'}" href="${ex.ready ? `#/exam/${lang}/${lv}` : 'javascript:void(0)'}" style="text-decoration:none"><div class="row between"><span class="n">🏁</span>${ex.best != null ? `<b>${num(ex.best)}</b>` : ''}</div><small class="stg">${T('Ujian level')}</small><div class="t">${T('Ujian')} ${esc(lvName(lang, lv))}</div><div class="meta"><span>${ex.ready ? (ex.passed ? 'Lulus ✓' : T('Siap dikerjakan')) : T(`Tuntaskan ${L.n} stage`)}</span><span>${ex.ready ? '⏱' : '🔒'}</span></div></a>`);
     }
     return `${tierHead}<div class="level">${head}<div class="level-b">${gate}${L.units.length ? `<div class="path">${nodes.join('')}</div>` : '<div class="empty">Materi level ini sedang disiapkan.</div>'}</div></div>`;
   };
@@ -702,6 +702,15 @@ async function practice(params) {
     return;
   }
   if (data.track === 'imla') return imlaPractice(data);
+  const lockSim = data.kind === 'sim';
+  if (lockSim) {
+    // simulasi berjalan dalam mode terkunci (kunci.js): layar penuh, Alt+Tab dikunci, keluar layar dicatat
+    const nq = data.groups.reduce((a, g) => a + g.questions.length, 0);
+    shell('prep', `<div class="card empty" style="max-width:560px;margin:40px auto">🔒 Menyiapkan mode ujian terkunci…</div>`);
+    const ok = await kunciGate({ title: `Simulasi ${trackName('prep', data.lang)} · Jenjang ${BANDS[data.level]?.name || data.level}`, what: 'Simulasi',
+      sub: `${nq} soal${data.time_limit_sec ? ` · ${Math.round(data.time_limit_sec / 60)} menit` : ''}. Waktu mulai berjalan setelah kamu menekan tombol di bawah.` });
+    if (!ok) { go(`/prep/${data.lang}/sim`); return; }
+  }
   const P = S.practice = { data, ans: {}, idx: 0, flat: [], t0: Date.now(), unlocked: {}, active: true, done: false, gi: -1, plays: {}, embedEnd: {} };
   data.groups.forEach((g, gi) => {
     g.questions.forEach((q) => P.flat.push({ ...q, gi }));
@@ -714,12 +723,16 @@ async function practice(params) {
     <div class="row between"><div><div class="row mb8">${prep ? `<span class="chip dark">${trackName('prep', lang)} · ${data.kind === 'sim' ? 'Simulasi berskor' : esc(SECTION[g0.section]?.id || '')}</span>${cefrChip(BANDS[data.level]?.cefr || 'A2', 'Target')}` : `<span class="chip dark">${KIND[data.kind]}${data.kind === 'unit' ? ' ' + g0.seq : ''}</span>${lvChip(lang, data.level)}`}<span class="chip gray">${LANG[lang].name}</span></div>
       <h1 class="mb0 ${lang === 'ar' && data.kind === 'unit' ? 'ar' : ''}" style="${lang === 'ar' && data.kind === 'unit' ? 'text-align:left;direction:rtl;display:inline-block' : ''}">${esc(title)}</h1>
       ${data.kind === 'unit' && g0.title_id ? `<div class="muted">${esc(g0.title_id)}</div>` : ''}</div>
-      <div class="row">${data.time_limit_sec ? `<span class="timer" id="timer">${fmtDur(data.time_limit_sec)}</span>` : ''}<a class="btn ghost sm" href="#/panduan" target="_blank">📘 ${T('Panduan')}</a><button class="btn" id="btnSubmit">Kumpulkan</button></div></div>
+      <div class="row">${data.time_limit_sec ? `<span class="timer" id="timer">${fmtDur(data.time_limit_sec)}</span>` : ''}${lockSim ? '<span class="chip kc-chip" title="Mode ujian terkunci">🔒 Terkunci</span>' : `<a class="btn ghost sm" href="#/panduan" target="_blank">📘 ${T('Panduan')}</a>`}<button class="btn" id="btnSubmit">Kumpulkan</button></div></div>
     ${data.kind === 'sim' ? `<div class="card soft mt16" style="padding:12px 16px"><b>Petunjuk simulasi:</b> ${[...new Set(data.groups.map((g) => g.unit.section))].length} bagian (${[...new Set(data.groups.map((g) => g.unit.section))].map((k) => esc(SECTION[k]?.id || '')).join(' → ')}), ${P.flat.length} soal, waktu ${Math.round(data.time_limit_sec / 60)} menit. Teks bacaan atau audio tiap bagian tampil di sebelah kiri. Jawaban dikumpulkan otomatis saat waktu habis, lalu skor dikonversi ke skala 310–${BANDS[data.level]?.max || 677} (batas atas jenjang ${esc(BANDS[data.level]?.name || '')}) dan level CEFR.</div>`
       : data.kind !== 'unit' ? `<div class="card soft mt16" style="padding:12px 16px"><b>Petunjuk:</b> ${data.groups.length} materi simakan, ${P.flat.length} soal${data.time_limit_sec ? `, waktu ${Math.round(data.time_limit_sec / 60)} menit` : ''}. Setiap soal memakai materi yang ditampilkan di sebelah kiri. Jawaban dikumpulkan otomatis saat waktu habis.</div>` : ''}
     <div class="practice mt16"><div class="col" id="pv"></div><div class="col" id="pq"></div></div>`);
   $('#btnSubmit').onclick = () => submitPractice(false);
   renderQ();
+  if (lockSim) {
+    P.kc = kunciOn({ attempt: data.attempt_id, live: () => S.practice === P && P.active && !P.done && /^#\/sim\//.test(location.hash),
+      onLimit: () => { P.lockAuto = true; toast('Batas keluar layar tercapai. Jawaban dikumpulkan otomatis.', 'bad'); submitPractice(true); } });
+  }
   if (data.time_limit_sec) {
     const end = Date.now() + data.time_limit_sec * 1000;
     S.timer = setInterval(() => {
@@ -931,6 +944,7 @@ async function submitPractice(auto) {
   try {
     const r = await rpc('lab_submit', { p_token: S.token, p_attempt: P.data.attempt_id, p_answers: P.ans, p_duration: Math.round((Date.now() - P.t0) / 1000) });
     P.done = true; P.active = false; stopTimers(); document.onkeydown = null;
+    if (P.kc) { r.lock = { n: P.kc.count(), auto: !!P.lockAuto }; kunciOff(); }
     S.me = null; loadMe(true).catch(() => {});
     showResult(r, P.data);
   } catch (e) { P.sending = false; if (b) { b.disabled = false; b.textContent = 'Kumpulkan'; } handleErr(e); }
@@ -1066,6 +1080,7 @@ function showResult(r, data) {
         <div class="row mt8" style="gap:26px"><div class="stat"><b>${num(r.points, 1)}/${num(r.max_points, 1)}</b><span>${T('Poin')}</span></div><div class="stat"><b>${r.correct}/${r.total}</b><span>${T('Tepat penuh')}</span></div><div class="stat"><b>+${num(r.xp)}</b><span>XP didapat</span></div><div class="stat"><b>${num(r.streak)}🔥</b><span>Pekan beruntun</span></div></div>
       </div></div></section>
     ${r.kind === 'sim' ? simResultHTML(r.scaled, lang) : ''}
+    ${r.kind === 'sim' && kunciNote(r.lock) ? `<div class="card soft mt16 kc-note">🔒 <b>Catatan pengawasan:</b> ${esc(kunciNote(r.lock))}. Catatan ini terlihat oleh ustadz/ustadzah.</div>` : ''}
     ${r.kind === 'exam' && r.passed && lvI ? `<div class="levelup mt16"><div class="ic">🌍</div><div><b>${T('Ujian level lulus')} · ${T('setara')} CEFR ${esc(lvI.cefr)}</b><br><small>${esc(CEFR[lvI.base].can)} · ${lang === 'en' ? 'TOEFL ITP' : 'TOAFL'} (${T('prediksi')}) ${esc(lang === 'en' ? lvI.itp : lvI.toafl)}</small></div></div>` : ''}
     ${(r.unlocked_new || []).length ? `<div class="levelup mt16"><div class="ic">🔓</div><div><b>${T('Stage baru terbuka!')}</b><br>${r.unlocked_new.map((x) => `${esc(lvName(lang, x.level))} · Stage ${x.seq}: <span class="${lang === 'ar' ? 'ar-inline' : ''}">${esc(x.title)}</span>`).join('<br>')}</div></div>` : ''}
     ${!r.passed && r.kind === 'unit' && !prep ? `<div class="card soft mt16">${T('Stage dianggap lulus bila nilainya')} ≥ ${r.pass_score}. ${T('Ulangi stage ini untuk membuka stage berikutnya.')}</div>` : ''}
@@ -1124,6 +1139,7 @@ route(/^\/review\/([0-9a-f-]+)$/, async (id) => {
       <div class="row" style="gap:24px"><div class="stat"><b>${num(r.score)}</b><span>Nilai</span></div><div class="stat"><b>${num(r.points, 1)}/${num(r.max_points, 1)}</b><span>${T('Poin')}</span></div><div>${starsHTML(r.stars)}</div></div></div>
       ${r.unit ? `<div class="mt16"><a class="btn" href="#/unit/${r.unit.id}">${T('Kerjakan lagi')}</a></div>` : ''}</div>
     ${r.kind === 'sim' ? simResultHTML(r.extra, r.lang) : ''}
+    ${r.kind === 'sim' && kunciNote(r.lock) ? `<div class="card soft mt16 kc-note">🔒 <b>Catatan pengawasan:</b> ${esc(kunciNote(r.lock))}.</div>` : ''}
     ${r.transcript ? `<div class="card mt16"><div class="card-h"><h3>📄 ${T('Teks simakan')}</h3><button class="btn ghost sm" id="sayAgain">🔊 ${T('Dengar lagi')}</button></div><div class="transcript ${r.lang === 'ar' ? 'ar' : ''}" dir="${r.lang === 'ar' ? 'rtl' : 'ltr'}">${esc(r.transcript).replace(/\n/g, '<br>')}</div></div>` : ''}
     ${r.unit?.passage ? passageCardHTML(r.unit.passage, r.lang) : ''}
     <h2 class="mt24">Pembahasan</h2><div class="col">${reviewHTML(r.review || [], r.lang)}</div>`);

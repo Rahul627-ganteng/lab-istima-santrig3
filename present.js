@@ -1,5 +1,8 @@
-/* Language Laboratory — Mode presentasi Pustaka TOEFL & TOAFL
-   #/present/:lang/:id[/:n]  Slide disusun otomatis dari materi topik:
+/* Language Laboratory — Mode presentasi Pustaka & Panduan materi TOEFL/TOAFL
+   #/present/:lang/:id[/:n]      satu topik pustaka
+   #/present/:lang/set-:unit     panduan materi satu set latihan (materi sebelum kuis)
+   #/present/:lang/lv:L          satu level penuh, urutan dari penyusun #/susun/:lang/:L (atau #/admin/susun/...)
+   Slide disusun otomatis dari materi topik:
    judul + kriteria level, peta pelajaran, satu bagian per slide (dipecah otomatis bila panjang),
    cek pemahaman interaktif, dan rangkuman. Kanvas 1600×900 diskalakan ke layar TV lab. */
 'use strict';
@@ -137,17 +140,61 @@ function pzBuild(lang, P, t) {
   return { slides, goal, secs: S2.map((s) => s.h), cekTot };
 }
 
+/* ---------- 3b. panduan materi set latihan & susunan per level ---------- */
+const PZ_SETS = {};
+async function loadSets(lang) {
+  if (!PZ_SETS[lang]) PZ_SETS[lang] = (await rpc('lab_present_sets', { p_token: S.token || S.admTok, p_lang: lang })).map(setTopic);
+  return PZ_SETS[lang];
+}
+function setTopic(u) {
+  let md = String(u.lesson || '').trim();
+  if (u.guide) md += `\n\n## Ringkasan strategi\n:::tip\n${u.guide}\n:::`;
+  if (!md) md = `## ${SECTION[u.section]?.id || 'Materi'}\n${u.summary || 'Materi set ini sedang disiapkan.'}`;
+  return { id: `set-${u.id}`, uid: u.id, kind: 'set', skill: u.section, level: u.level, md, qcount: u.qcount,
+    title: u.title_id || u.title, alt: u.title_id ? u.title : '', sub: u.summary || '', min: Math.max(10, Math.min(45, Math.round(md.length / 160))) };
+}
+const pzIsSet = (t) => t && t.kind === 'set';
+const pzMixKey = (lang, lv) => `lab_pz_mix_${lang}_${lv}`;
+/* urutan bawaan satu level: topik "Mulai di sini", lalu per kemampuan: topik pustaka (konsep) disusul panduan set latihannya, terakhir kosakata */
+function pzLevelPool(P, sets, lv) {
+  const out = [];
+  P.skills.forEach((sk) => {
+    sk.topics.filter((t) => t.level === lv).forEach((t) => out.push(t));
+    sets.filter((x) => x.level === lv && x.skill === sk.key).forEach((x) => out.push(x));
+  });
+  sets.filter((x) => x.level === lv && !P.skills.some((sk) => sk.key === x.skill)).forEach((x) => out.push(x));
+  return out;
+}
+function pzMixGet(lang, lv, pool) {
+  let ids = null; try { ids = JSON.parse(lsGet(pzMixKey(lang, lv)) || 'null'); } catch { ids = null; }
+  if (!Array.isArray(ids)) return pool.slice();
+  const by = Object.fromEntries(pool.map((t) => [t.id, t]));
+  return ids.map((id) => by[id]).filter(Boolean);
+}
+function pzBuildLevel(lang, P, items, lv) {
+  const slides = [{ kind: 'lvtitle' }, { kind: 'lvagenda' }]; const parts = [];
+  items.forEach((t, i) => {
+    const D = pzBuild(lang, P, t); parts.push({ t, D });
+    D.slides.filter((x) => x.kind !== 'end' && x.kind !== 'agenda').forEach((x) => slides.push({ ...x, t, D, part: i + 1 }));
+  });
+  slides.push({ kind: 'lvend' });
+  return { slides, parts, lv, cekTot: parts.reduce((a, x) => a + x.D.cekTot, 0), min: items.reduce((a, t) => a + Number(t.min || 0), 0) };
+}
+
 /* ---------- 4. tampilan slide ---------- */
-function pzSlideHTML(s, k, D, ctx) {
-  const { lang, P, t } = ctx; const C = LIB_CRIT[t.level]; const sk = P.skills.find((x) => x.key === t.skill); const E = examName(lang);
-  const N = D.slides.length; const lv = LIB_LV[t.level]?.[0] || '';
-  const foot = `<div class="pz-ft"><span class="pz-logo">${LOGO}</span><span class="pz-ft-t">${E} · ${esc(sk.name)} · <b>${esc(t.title)}</b></span>${libLvChip(t.level)}<b class="pz-ft-n">${k + 1}/${N}</b></div>`;
+function pzSlideHTML(s, k, D0, ctx) {
+  const { lang, P } = ctx; const E = examName(lang); const N = D0.slides.length;
+  if (s.kind === 'lvtitle' || s.kind === 'lvagenda' || s.kind === 'lvend') return pzLevelSlideHTML(s, k, D0, ctx);
+  const t = s.t || ctx.t; const D = s.D || D0; const C = LIB_CRIT[t.level];
+  const sk = P.skills.find((x) => x.key === t.skill) || { name: SECTION[t.skill]?.id || 'Materi', ic: SECTION[t.skill]?.ic || '📘' };
+  const lv = LIB_LV[t.level]?.[0] || ''; const kindLbl = pzIsSet(t) ? 'Panduan materi set latihan' : 'Pustaka materi';
+  const foot = `<div class="pz-ft"><span class="pz-logo">${LOGO}</span><span class="pz-ft-t">${E} · ${s.part ? `Level ${esc(lv)} · ` : ''}${esc(sk.name)} · <b>${esc(t.title)}</b></span>${libLvChip(t.level)}<b class="pz-ft-n">${k + 1}/${N}</b></div>`;
   const head = (kick, h) => `<div class="pz-hd"><div class="pz-kick">${kick}</div><h2><span${dirCls(h)}>${mdInline(h)}</span></h2></div>`;
   const nSec = D.secs.length;
   if (s.kind === 'title') {
     return `<div class="pz-slide pz-title lv${t.level}">${WAVE}
-      <div class="pz-t-top"><span class="pz-logo">${LOGO}</span><span>Language Laboratory · Lab. Bahasa</span><span class="pz-t-pill">${E} · ${esc(sk.name)}</span></div>
-      <div class="pz-t-mid"><div class="pz-t-ic">${sk.ic}</div><h1>${esc(t.title)}</h1><p class="pz-t-sub">${esc(t.sub)}</p>
+      <div class="pz-t-top"><span class="pz-logo">${LOGO}</span><span>Language Laboratory · Lab. Bahasa${s.part ? ` · <b>Materi ${s.part} dari ${D0.parts.length}</b>` : ''}</span><span class="pz-t-pill">${E} · ${esc(sk.name)}</span></div>
+      <div class="pz-t-mid"><div class="pz-t-ic">${sk.ic}</div><div class="pz-t-kind">${kindLbl}</div><h1>${esc(t.title)}</h1>${t.alt ? `<div class="pz-t-alt${isRtl(t.alt) ? ' arx' : ''}" dir="auto">${esc(t.alt)}</div>` : ''}<p class="pz-t-sub">${esc(t.sub)}</p>
         ${D.goal ? `<div class="pz-t-goal"><b>🎯 Target belajar</b>${D.goal}</div>` : ''}</div>
       <div class="pz-t-lv"><div class="pz-lvbig"><b>${t.level}</b><span><small>Level</small>${esc(lv)}</span></div>
         <div><small>CEFR</small><b>${C.cefr}</b></div><div><small>Target skor ${E}</small><b>${C.score}</b></div><div><small>Jenjang lab</small><b>${esc(C.tier)}</b></div><div><small>Saran kelas KMI</small><b>${esc(C.kelas)}</b></div><div><small>Durasi</small><b>${t.min} menit</b></div></div></div>`;
@@ -172,6 +219,18 @@ function pzSlideHTML(s, k, D, ctx) {
       <div class="pz-body lsn-body${s.dense ? ' dense' : ''}" data-noi18n lang="id">${s.html}</div>
       <div class="pz-ck-bar"><span>Pilih jawaban dengan klik, atau tekan <kbd>1</kbd>–<kbd>4</kbd>.</span><button class="btn" data-reveal>👁️ Tampilkan jawaban <kbd>J</kbd></button></div>${foot}</div>`;
   }
+  if (pzIsSet(t)) {
+    const sets = ctx.sets || []; const nxs = sets.filter((x) => x.level === t.level)[sets.filter((x) => x.level === t.level).indexOf(t) + 1];
+    return `<div class="pz-slide lv${t.level}">${head('Rangkuman', 'Yang sudah kita pelajari')}
+    <div class="pz-body lsn-body" data-noi18n lang="id"><div class="pz-cols">
+      <ul class="pz-ag pz-done">${D.secs.map((h) => `<li><span class="n">✓</span><span${dirCls(h)}>${mdInline(h)}</span></li>`).join('')}</ul>
+      <div class="pz-crit"><h4>🚀 Langkah berikutnya</h4>
+        <p>📝 Kerjakan <b>kuis set ini</b>: ${num(t.qcount || 0)} soal ${esc(SECTION[t.skill]?.id || '')} di peta latihan ${E}, jenjang <b>${esc(lv)}</b>.</p>
+        ${nxs ? `<p>📘 Panduan berikutnya: <b>${esc(nxs.title)}</b></p>` : `<p>🧩 Ingin satu level sekaligus? Buka <b>Susun presentasi per level</b>.</p>`}
+        <div class="pz-end-btns">${nxs ? `<a class="btn" href="#/present/${lang}/${nxs.id}">▶ Presentasikan set berikutnya</a>` : ''}
+          <a class="btn ghost" href="#${ctx.compose}/${t.level}">🧩 Presentasi satu level</a>
+          <button class="btn ghost" data-exit>✕ Selesai & keluar</button></div></div></div></div>${foot}</div>`;
+  }
   const nxt = P.flat[P.flat.indexOf(t) + 1]; const secOf = { listening: 'listening', structure: 'structure', reading: 'reading' }[t.skill];
   return `<div class="pz-slide lv${t.level}">${head('Rangkuman', 'Yang sudah kita pelajari')}
     <div class="pz-body lsn-body" data-noi18n lang="id"><div class="pz-cols">
@@ -185,12 +244,49 @@ function pzSlideHTML(s, k, D, ctx) {
           <button class="btn ghost" data-exit>✕ Selesai & keluar</button></div></div></div></div>${foot}</div>`;
 }
 
+/* slide pembuka, peta, dan penutup presentasi satu level */
+function pzLevelSlideHTML(s, k, D0, ctx) {
+  const { lang, P } = ctx; const E = examName(lang); const lv = D0.lv; const C = LIB_CRIT[lv]; const nm = LIB_LV[lv]?.[0] || ''; const N = D0.slides.length;
+  const skOf = (t) => P.skills.find((x) => x.key === t.skill) || { name: SECTION[t.skill]?.id || 'Materi', ic: SECTION[t.skill]?.ic || '📘' };
+  const foot = `<div class="pz-ft"><span class="pz-logo">${LOGO}</span><span class="pz-ft-t">${E} · <b>Presentasi level ${esc(nm)}</b> · ${D0.parts.length} materi</span>${libLvChip(lv)}<b class="pz-ft-n">${k + 1}/${N}</b></div>`;
+  const head = (kick, h) => `<div class="pz-hd"><div class="pz-kick">${kick}</div><h2>${esc(h)}</h2></div>`;
+  const nSet = D0.parts.filter((x) => pzIsSet(x.t)).length; const nTop = D0.parts.length - nSet;
+  if (s.kind === 'lvtitle') {
+    return `<div class="pz-slide pz-title lv${lv}">${WAVE}
+      <div class="pz-t-top"><span class="pz-logo">${LOGO}</span><span>Language Laboratory · Lab. Bahasa</span><span class="pz-t-pill">${E} · Satu level</span></div>
+      <div class="pz-t-mid"><div class="pz-t-ic">🧩</div><div class="pz-t-kind">Presentasi per level</div><h1>Level ${lv} · ${esc(nm)}</h1>
+        <p class="pz-t-sub">${[nSet ? `${nSet} panduan materi set latihan` : '', nTop ? `${nTop} topik pustaka` : ''].filter(Boolean).join(' dan ')}${D0.cekTot ? `, ${D0.cekTot} soal cek pemahaman` : ''}.</p>
+        <div class="pz-t-goal"><b>🎯 Setelah level ini</b><p>${esc(C.can)}</p></div></div>
+      <div class="pz-t-lv"><div class="pz-lvbig"><b>${lv}</b><span><small>Level</small>${esc(nm)}</span></div>
+        <div><small>CEFR</small><b>${C.cefr}</b></div><div><small>Target skor ${E}</small><b>${C.score}</b></div><div><small>Jenjang lab</small><b>${esc(C.tier)}</b></div><div><small>Saran kelas KMI</small><b>${esc(C.kelas)}</b></div><div><small>Durasi</small><b>${D0.min} menit</b></div></div></div>`;
+  }
+  if (s.kind === 'lvagenda') {
+    const list = D0.parts.map((x, i) => { const sk = skOf(x.t); return `<li><span class="n">${i + 1}</span><span class="pz-lvi"><small>${sk.ic} ${pzIsSet(x.t) ? 'Panduan set latihan' : esc(sk.name)}</small>${esc(x.t.title)}</span><em>${x.t.min}′</em></li>`; }).join('');
+    return `<div class="pz-slide lv${lv}">${head('Peta pelajaran level', `Urutan materi level ${nm}`)}
+      <div class="pz-body lsn-body${D0.parts.length > 7 ? ' pz-lvlong' : ''}" data-noi18n lang="id"><div class="pz-cols">
+        <ol class="pz-ag pz-lvag">${list}</ol>
+        <div class="pz-crit"><h4>🎯 Kriteria level · ${esc(nm)}</h4>
+          <div class="pz-crit-g"><div><small>CEFR</small><b>${C.cefr}</b></div><div><small>Target skor</small><b>${C.score}</b></div><div><small>Jenjang lab</small><b>${esc(C.tier)}</b></div><div><small>Saran kelas</small><b>${esc(C.kelas)}</b></div></div>
+          <p><b>Cocok untuk:</b> ${esc(C.who.replace('{E}', E))}</p><p><b>Setelah tuntas:</b> ${esc(C.can)}</p></div></div></div>${foot}</div>`;
+  }
+  const nx = lv < 4 ? lv + 1 : null;
+  return `<div class="pz-slide lv${lv}">${head('Rangkuman level', `Level ${nm} selesai`)}
+    <div class="pz-body lsn-body${D0.parts.length > 7 ? ' pz-lvlong' : ''}" data-noi18n lang="id"><div class="pz-cols">
+      <ul class="pz-ag pz-done pz-lvag">${D0.parts.map((x) => `<li><span class="n">✓</span><span class="pz-lvi"><small>${skOf(x.t).ic} ${pzIsSet(x.t) ? 'Panduan set latihan' : esc(skOf(x.t).name)}</small>${esc(x.t.title)}</span></li>`).join('')}</ul>
+      <div class="pz-crit"><h4>🚀 Langkah berikutnya</h4>
+        <p><b>Setelah tuntas:</b> ${esc(C.can)}</p>
+        <p>📝 Latih di <b>peta latihan</b> ${E} jenjang <b>${esc(nm)}</b>, lalu coba <b>Simulasi</b> jenjang ini.</p>
+        <div class="pz-end-btns">${nx ? `<a class="btn" href="#/present/${lang}/lv${nx}">▶ Presentasikan level ${esc(LIB_LV[nx][0])}</a>` : ''}
+          <a class="btn ghost" href="#${ctx.compose}/${lv}">🧩 Ubah susunan</a>
+          <button class="btn ghost" data-exit>✕ Selesai & keluar</button></div></div></div></div>${foot}</div>`;
+}
+
 /* ---------- 5. penampil ---------- */
 function pzOff() { if (PZ.cur) { PZ.cur.off(); PZ.cur = null; } }
 function pzShow(ctx, D, start) {
   const { lang, t } = ctx; const SL = D.slides; const N = SL.length; let k = start; let dir = 1; const t0 = Date.now();
-  const kindIc = { title: '🏷️', agenda: '🗺️', content: '📄', cek: '✅', end: '🏁' };
-  const label = (s) => ({ title: 'Judul & level', agenda: 'Peta pelajaran', cek: `Cek pemahaman ${s.no}`, end: 'Rangkuman' }[s.kind] || `${s.title}${s.cont ? ' (lanjutan)' : ''}`);
+  const kindIc = { title: '🏷️', agenda: '🗺️', content: '📄', cek: '✅', end: '🏁', lvtitle: '🧩', lvagenda: '🗺️', lvend: '🏁' };
+  const label = (s) => (s.kind === 'title' && s.part ? `${s.part}. ${s.t.title}` : { title: 'Judul & level', agenda: 'Peta pelajaran', cek: `Cek pemahaman ${s.no}`, end: 'Rangkuman', lvtitle: 'Pembuka level', lvagenda: 'Peta pelajaran level', lvend: 'Rangkuman level' }[s.kind] || `${s.title}${s.cont ? ' (lanjutan)' : ''}`);
   app.innerHTML = `<div class="pz" id="pz">
     <div class="pz-prog"><i id="pzBar"></i></div>
     <div class="pz-stage" id="pzStage"></div>
@@ -200,8 +296,8 @@ function pzShow(ctx, D, start) {
       <button id="pzAll" title="Daftar slide (G)">☰<span class="lbl"> Slide</span></button><button id="pzFs" title="Layar penuh (F)">⛶<span class="lbl" id="pzFsL"> Layar penuh</span></button>
       <span class="pz-time" id="pzTime"></span></div>
     <div class="pz-hint" id="pzHint">${innerHeight > innerWidth ? '📱 Putar layar ke posisi mendatar supaya slide lebih besar.' : '← → pindah slide · F layar penuh · G daftar slide · Esc keluar'}</div>
-    <div class="pz-grid hidden" id="pzGrid"><div class="pz-grid-in"><div class="row between"><h3 class="mb0">☰ Daftar slide · ${esc(t.title)}</h3><button class="btn ghost sm" id="pzGx">Tutup</button></div>
-      <div class="pz-grid-list">${SL.map((s, i) => `<button data-go="${i}"><small>${i + 1}</small><span>${kindIc[s.kind]} <span dir="auto">${esc(String(label(s)).replace(/\*\*|\[\[[^:\]]+:|\]\]/g, ''))}</span></span></button>`).join('')}</div></div></div>
+    <div class="pz-grid hidden" id="pzGrid"><div class="pz-grid-in"><div class="row between"><h3 class="mb0">☰ Daftar slide · ${esc(ctx.title)}</h3><button class="btn ghost sm" id="pzGx">Tutup</button></div>
+      <div class="pz-grid-list">${SL.map((s, i) => `<button data-go="${i}" class="${s.kind === 'title' && s.part ? 'pz-gpart' : ''}"><small>${i + 1}</small><span>${kindIc[s.kind]} <span dir="auto">${esc(String(label(s)).replace(/\*\*|\[\[[^:\]]+:|\]\]/g, ''))}</span></span></button>`).join('')}</div></div></div>
   </div>`;
   const root = $('#pz'); const stage = $('#pzStage'); const T = [];
   const fit = () => { stage.style.setProperty('--pz-s', String(Math.min(innerWidth / PZ_W, innerHeight / PZ_H))); };
@@ -219,15 +315,15 @@ function pzShow(ctx, D, start) {
       rv.onclick = () => { if (s.ans == null) s.ans = -1; reveal(sl); fixCek(); };
       if (s.ans != null) { if (s.ans >= 0 && opts[s.ans]) { const keep = s.ans; opts[keep].click(); s.ans = keep; } else reveal(sl); }
     }
-    if (s.kind === 'end') {
+    if (s.kind === 'end' || s.kind === 'lvend') {
       const x = $('[data-exit]', sl); if (x) x.onclick = exit;
-      const mk = $('[data-mark]', sl);
-      if (mk) mk.onclick = () => { const v = !libDone(lang, t.id); lsSet(libKey(lang, t.id), v ? '1' : null); mk.textContent = v ? '✓ Sudah ditandai selesai' : '✓ Tandai topik selesai'; toast(v ? 'Topik ditandai selesai.' : 'Tanda selesai dibatalkan.', 'ok'); };
+      const mk = $('[data-mark]', sl); const tt = s.t || t;
+      if (mk) mk.onclick = () => { const v = !libDone(lang, tt.id); lsSet(libKey(lang, tt.id), v ? '1' : null); mk.textContent = v ? '✓ Sudah ditandai selesai' : '✓ Tandai topik selesai'; toast(v ? 'Topik ditandai selesai.' : 'Tanda selesai dibatalkan.', 'ok'); };
     }
     $('#pzNo').textContent = `${k + 1} / ${N}`; $('#pzBar').style.width = `${((k + 1) * 100) / N}%`;
     $('#pzPrev').disabled = k === 0; $('#pzNext').disabled = k === N - 1;
     $$('[data-go]', root).forEach((g) => g.classList.toggle('on', Number(g.dataset.go) === k));
-    try { history.replaceState(null, '', `#/present/${lang}/${t.id}/${k + 1}`); S.lastHash = location.hash; } catch { /* abaikan */ }
+    try { history.replaceState(null, '', `#/present/${lang}/${ctx.id}/${k + 1}`); S.lastHash = location.hash; } catch { /* abaikan */ }
   };
   const fixCek = () => { const b = $('.pz-cekslide .pz-body', stage); if (b && b.scrollHeight > b.clientHeight + 1) b.classList.add('dense'); };
   const reveal = (sl) => {
@@ -236,8 +332,7 @@ function pzShow(ctx, D, start) {
   const to = (i) => { if (i < 0 || i >= N || i === k) return; dir = i > k ? 1 : -1; k = i; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); draw(); };
   const exit = () => {
     const f = sessionStorage.getItem('lab_pz_from');
-    const home = S.token ? `/prep/${lang}/lib/${t.id}` : `/admin/present/${lang}`;
-    go(!f || f.startsWith('/present/') || /^\/prep\/(ar|en)\/lib\/[a-z0-9-]+$/.test(f) ? home : f);
+    go(!f || f.startsWith('/present/') || /^\/prep\/(ar|en)\/lib\/[a-z0-9-]+$/.test(f) || /^\/prep\/lesson\/\d+$/.test(f) || /^\/(admin\/)?susun\//.test(f) ? ctx.back : f);
   };
   const grid = (on) => { $('#pzGrid').classList.toggle('hidden', !on); };
   const fs = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => toast('Layar penuh tidak didukung di perangkat ini. Tekan F11.')); };
@@ -265,7 +360,7 @@ function pzShow(ctx, D, start) {
   const ts = (e) => { tx = e.touches[0].clientX; }; const te = (e) => { if (tx == null) return; const dx = e.changedTouches[0].clientX - tx; tx = null; if (Math.abs(dx) > 60) to(k + (dx < 0 ? 1 : -1)); };
   const tick = () => {
     const s = Math.floor((Date.now() - t0) / 1000); const el = $('#pzTime'); if (!el) return;
-    el.textContent = `⏱ ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')} / ${t.min} menit`; el.classList.toggle('over', s > t.min * 60);
+    el.textContent = `⏱ ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')} / ${ctx.min} menit`; el.classList.toggle('over', s > ctx.min * 60);
     try { idleAt = Date.now(); } catch { /* abaikan */ }
   };
   $('#pzPrev').onclick = () => to(k - 1); $('#pzNext').onclick = () => to(k + 1); $('#pzX').onclick = exit; $('#pzFs').onclick = fs;
@@ -283,16 +378,85 @@ route(/^\/present\/(ar|en)\/([a-z0-9-]+)(?:\/(\d+))?$/, async (lang, id, n) => {
   if (!S.token && !S.admTok) { go('/login'); return; }
   pzOff(); document.body.classList.add('pz-on');
   app.innerHTML = `<div class="pz"><div class="pz-wait">${spinner()}<p>Menyiapkan slide presentasi…</p></div></div>`;
-  let P;
-  try { [P] = await Promise.all([loadPustaka(lang), pzFonts()]); } catch (e) {
-    app.innerHTML = `<div class="pz"><div class="pz-wait"><p>${esc(e.message)}</p><a class="btn" href="#/">Kembali</a></div></div>`; return;
+  const needSets = /^(set-\d+|lv[1-4])$/.test(id);
+  let P; let sets = [];
+  try { [P, sets] = await Promise.all([loadPustaka(lang), needSets ? loadSets(lang) : Promise.resolve([]), pzFonts()]); } catch (e) {
+    if (/SESSION_INVALID/.test(e.message || '')) return handleErr(e);
+    app.innerHTML = `<div class="pz"><div class="pz-wait"><p>${esc(errMsg(e))}</p><a class="btn" href="#/">Kembali</a></div></div>`; return;
   }
-  const t = P.find(id);
-  if (!t) { go(S.token ? `/prep/${lang}/lib` : `/admin/present/${lang}`); return; }
+  const adminView = !S.token; const compose = adminView ? `/admin/susun/${lang}` : `/susun/${lang}`;
   if (!location.hash.startsWith(`#/present/${lang}/${id}`)) return;
-  const D = pzBuild(lang, P, t);
+  let ctx; let D;
+  const lvm = id.match(/^lv([1-4])$/);
+  if (lvm) {
+    const lv = Number(lvm[1]); const items = pzMixGet(lang, lv, pzLevelPool(P, sets, lv));
+    if (!items.length) { toast('Susunan level ini masih kosong. Pilih materinya dulu.', 'bad'); go(`${compose}/${lv}`); return; }
+    D = pzBuildLevel(lang, P, items, lv);
+    ctx = { lang, P, sets, t: items[0], id, title: `Level ${LIB_LV[lv][0]}`, min: D.min, back: `${compose}/${lv}`, compose };
+  } else {
+    const t = id.startsWith('set-') ? sets.find((x) => x.id === id) : P.find(id);
+    if (!t) { go(S.token ? `/prep/${lang}/lib` : `/admin/present/${lang}`); return; }
+    D = pzBuild(lang, P, t);
+    const back = pzIsSet(t) ? (adminView ? `/admin/present/${lang}` : `/prep/lesson/${t.uid}`) : (adminView ? `/admin/present/${lang}` : `/prep/${lang}/lib/${t.id}`);
+    ctx = { lang, P, sets, t, id, title: t.title, min: t.min, back, compose };
+  }
+  if (!location.hash.startsWith(`#/present/${lang}/${id}`)) return;
   const start = Math.max(0, Math.min(D.slides.length - 1, (Number(n) || 1) - 1));
-  pzShow({ lang, P, t }, D, start);
+  pzShow(ctx, D, start);
+});
+
+/* ---------- 6. penyusun presentasi per level: #/susun/:lang/:lv (santri/guru) dan #/admin/susun/:lang/:lv ---------- */
+function pzComposeHTML(lang, lv, P, sets, base) {
+  const E = examName(lang); const pool = pzLevelPool(P, sets, lv); const sel = pzMixGet(lang, lv, pool); const C = LIB_CRIT[lv];
+  const on = new Set(sel.map((t) => t.id)); const mins = sel.reduce((a, t) => a + Number(t.min || 0), 0);
+  const skOf = (t) => P.skills.find((x) => x.key === t.skill) || { name: SECTION[t.skill]?.id || 'Materi', ic: SECTION[t.skill]?.ic || '📘' };
+  const row = (t) => `<label class="pzc-item ${on.has(t.id) ? 'on' : ''}"><input type="checkbox" data-pick="${t.id}" ${on.has(t.id) ? 'checked' : ''}>
+      <span class="pzc-ic">${pzIsSet(t) ? '📘' : skOf(t).ic}</span><span class="pzc-t"><b>${esc(t.title)}</b><small class="muted">${pzIsSet(t) ? `Panduan materi set ${esc(SECTION[t.skill]?.id || '')} · ${num(t.qcount || 0)} soal kuis` : esc(t.sub)}</small></span>
+      <small class="muted pzc-min">${t.min}′</small><a class="btn ghost sm" href="#/present/${lang}/${t.id}" title="Presentasikan materi ini saja">🎬</a></label>`;
+  const groups = [['📘 Panduan materi set latihan', pool.filter(pzIsSet)]].concat(P.skills.map((sk) => [`${sk.ic} ${sk.name}`, pool.filter((t) => !pzIsSet(t) && t.skill === sk.key)])).filter(([, l]) => l.length);
+  return `<div class="card lib-head"><div class="lib-head-ic">🧩</div><div style="flex:1;min-width:240px"><h2 class="mb0">Susun presentasi per level · ${E}</h2>
+      <p class="muted mb0">Gabungkan panduan materi set latihan dan topik pustaka satu level menjadi satu presentasi untuk TV lab. Centang materi, atur urutannya, lalu tekan Presentasikan. Susunan tersimpan di perangkat ini.</p></div>
+      <div class="row" style="gap:8px">${[['ar', 'TOAFL · Arab'], ['en', 'TOEFL · Inggris']].map(([k, n2]) => `<a class="btn ${k === lang ? '' : 'ghost'}" href="#${base}/${k}/${lv}">${n2}</a>`).join('')}</div></div>
+    <div class="lib-lvs">${[1, 2, 3, 4].map((l) => { const pl = pzLevelPool(P, sets, l); return `<a class="lib-lvb lv${l} ${l === lv ? 'on' : ''}" href="#${base}/${lang}/${l}"><b><i>${l}</i> ${esc(LIB_LV[l][0])} · ${LIB_CRIT[l].cefr}</b><small>Skor ${LIB_CRIT[l].score} · ${esc(LIB_CRIT[l].tier)}</small><em>${pl.filter(pzIsSet).length} set · ${pl.filter((t) => !pzIsSet(t)).length} topik</em></a>`; }).join('')}</div>
+    <div class="pzc mt16">
+      <div class="card pzc-pool"><div class="card-h"><h3 class="mb0">Bahan level ${esc(LIB_LV[lv][0])}</h3><div class="row" style="gap:6px"><button class="btn ghost sm" data-all>Pilih semua</button><button class="btn ghost sm" data-none>Kosongkan</button></div></div>
+        ${groups.map(([h, l]) => `<div class="pzc-g"><div class="pzc-gh">${esc(h)}</div>${l.map(row).join('')}</div>`).join('') || '<div class="empty">Belum ada materi di level ini.</div>'}</div>
+      <div class="card pzc-order"><div class="card-h"><h3 class="mb0">Urutan presentasi</h3><button class="btn ghost sm" data-reset>Urutan bawaan</button></div>
+        <div class="pzc-sum"><div><b>${sel.length}</b><small>materi</small></div><div><b>${mins}</b><small>menit (perkiraan)</small></div><div><b>${C.cefr}</b><small>CEFR · skor ${C.score}</small></div></div>
+        ${sel.length ? `<ol class="pzc-ol">${sel.map((t, i) => `<li><span class="n">${i + 1}</span><span class="pzc-t"><b>${esc(t.title)}</b><small class="muted">${pzIsSet(t) ? '📘 Panduan set latihan' : `${skOf(t).ic} ${esc(skOf(t).name)}`} · ${t.min}′</small></span>
+            <span class="pzc-mv"><button class="btn ghost sm" data-up="${i}" ${i ? '' : 'disabled'} title="Naikkan">↑</button><button class="btn ghost sm" data-dn="${i}" ${i < sel.length - 1 ? '' : 'disabled'} title="Turunkan">↓</button><button class="btn ghost sm" data-rm="${i}" title="Keluarkan">✕</button></span></li>`).join('')}</ol>`
+          : '<div class="empty">Belum ada materi yang dipilih. Centang materi di sebelah kiri.</div>'}
+        <a class="btn lg w100 mt8 ${sel.length ? '' : 'disabled'}" href="${sel.length ? `#/present/${lang}/lv${lv}` : 'javascript:void(0)'}">🎬 Presentasikan level ${esc(LIB_LV[lv][0])}</a>
+        <small class="muted">Tombol presentasi: ← → pindah slide, F layar penuh, G daftar slide, Esc keluar.</small></div></div>`;
+}
+async function pzCompose(lang, lv, base, paint) {
+  let P; let sets;
+  try { [P, sets] = await Promise.all([loadPustaka(lang), loadSets(lang)]); } catch (e) { if (/SESSION_INVALID/.test(e.message || '')) return handleErr(e); paint(`<div class="card empty">${esc(errMsg(e))}</div>`); return; }
+  const pool = pzLevelPool(P, sets, lv);
+  const save = (list) => { lsSet(pzMixKey(lang, lv), JSON.stringify(list.map((t) => t.id))); draw(); };
+  const draw = () => {
+    const root = paint(pzComposeHTML(lang, lv, P, sets, base)); const sel = pzMixGet(lang, lv, pool);
+    $$('[data-pick]', root).forEach((c) => { c.onchange = () => { const id = c.dataset.pick; const cur = pzMixGet(lang, lv, pool);
+      if (c.checked) { const order = pool.map((t) => t.id); const t = pool.find((x) => x.id === id); const pos = cur.findIndex((x) => order.indexOf(x.id) > order.indexOf(id)); if (pos < 0) cur.push(t); else cur.splice(pos, 0, t); save(cur); }
+      else save(cur.filter((x) => x.id !== id)); }; });
+    $$('[data-up]', root).forEach((b) => { b.onclick = () => { const i = Number(b.dataset.up); const l = sel.slice(); [l[i - 1], l[i]] = [l[i], l[i - 1]]; save(l); }; });
+    $$('[data-dn]', root).forEach((b) => { b.onclick = () => { const i = Number(b.dataset.dn); const l = sel.slice(); [l[i + 1], l[i]] = [l[i], l[i + 1]]; save(l); }; });
+    $$('[data-rm]', root).forEach((b) => { b.onclick = () => { const l = sel.slice(); l.splice(Number(b.dataset.rm), 1); save(l); }; });
+    const a = $('[data-all]', root); if (a) a.onclick = () => save(pool.slice());
+    const z = $('[data-none]', root); if (z) z.onclick = () => save([]);
+    const r = $('[data-reset]', root); if (r) r.onclick = () => { lsSet(pzMixKey(lang, lv), null); draw(); };
+  };
+  draw();
+}
+route(/^\/susun\/(ar|en)(?:\/([1-4]))?$/, async (lang, lv = '1') => {
+  if (!needStudent()) return;
+  shell('prep', spinner()); await loadMe();
+  pzCompose(lang, Number(lv), '/susun', (html) => { shell('prep', `<div class="crumb"><a href="#/prep/${lang}/lib">Pustaka ${examName(lang)}</a> › Susun presentasi per level</div>${html}`); return $('.page') || document.body; });
+});
+route(/^\/admin\/susun\/(ar|en)(?:\/([1-4]))?$/, async (lang, lv = '1') => {
+  if (!needAdmin()) return; await loadAdm();
+  admShell('present', 'Susun presentasi per level', spinner());
+  pzCompose(lang, Number(lv), '/admin/susun', (html) => { body().innerHTML = html; return body(); });
 });
 /* catat halaman asal supaya tombol Keluar kembali ke sana; bersihkan saat meninggalkan mode presentasi */
 document.addEventListener('click', (e) => {

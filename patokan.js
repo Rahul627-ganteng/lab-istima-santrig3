@@ -22,7 +22,7 @@ const lessonRead = (id) => lsGet(`lab_lesson_${id}`) === '1';
 
 /* ---------- pengubah markdown materi ---------- */
 const AR_CH = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/;
-const AR_RUN = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+(?:[\s،؛…()\-/.]+[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+)*/g;
+const AR_RUN = /(?:[._…]{2,}[ \t]*)?[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+(?:[\s،؛…()\-/._]+[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+)*(?:[ \t]*[._…]{2,})?/g; // titik isian (………) ikut ke dalam potongan Arab agar posisinya tidak terbalik
 function arShare(s) {
   const t = String(s || '').replace(/\[\[[^:\]]+:/g, '').replace(/[\s\d\p{P}\p{S}\p{M}\u0640]/gu, ''); if (!t) return 0;
   let n = 0; for (const c of t) if (AR_CH.test(c)) n++;
@@ -31,7 +31,7 @@ function arShare(s) {
 function mdInline(s) {
   if (isRtl(s)) s = String(s).replace(/→/g, '←');
   let h = esc(s).replace(/\[\[([A-Dأبجد]):([^\]]+)\]\]/g, (m, k, w) => `<u class="ls-u">${w}<sub>${k}</sub></u>`);
-  if (AR_CH.test(h)) h = h.replace(AR_RUN, (m) => `<bdi class="arw" lang="ar">${m}</bdi>`);
+  if (AR_CH.test(h)) h = h.replace(AR_RUN, (m) => `<bdi class="arw" lang="ar" dir="rtl">${m}</bdi>`);
   return h.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*\w])\*(?!\s)([^*\n]+?)\*(?!\*)/g, '$1<i>$2</i>');
 }
 const isRtl = (s) => { const m = String(s || '').replace(/\[\[[^:\]]+:/g, '').match(/\p{L}/u); return !!m && AR_CH.test(m[0]) && arShare(s) > 0.6; };
@@ -41,7 +41,7 @@ function mdTable(rows) {
   const body = rows.filter((r) => !/^\|[\s:|-]+\|?$/.test(r));
   if (!body.length) return '';
   const [h, ...rest] = body;
-  return `<div class="tbl-wrap ls-tbl"><table class="tbl"><thead><tr>${cells(h).map((c) => `<th${dirCls(c)}>${mdInline(c)}</th>`).join('')}</tr></thead><tbody>${rest.map((r) => `<tr>${cells(r).map((c) => `<td${dirCls(c)}>${mdInline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  return `<div class="tbl-wrap ls-tbl"><table class="tbl"${cells(h).every((c) => !c || isRtl(c)) ? ' dir="rtl"' : ''}><thead><tr>${cells(h).map((c) => `<th${dirCls(c)}>${mdInline(c)}</th>`).join('')}</tr></thead><tbody>${rest.map((r) => `<tr>${cells(r).map((c) => `<td${dirCls(c)}>${mdInline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 const BOX = { tujuan: ['🎯', 'Target belajar'], tip: ['💡', 'Strategi'], awas: ['⚠️', 'Jebakan yang sering terjadi'] };
 function mdCek(lines, lang, base) {
@@ -53,7 +53,7 @@ function mdCek(lines, lang, base) {
   });
   const keys = lang === 'ar' ? ['أ', 'ب', 'ج', 'د'] : ['A', 'B', 'C', 'D'];
   return `<div class="ls-cek"><div class="ls-cek-h">✅ Cek pemahaman <small>pilih jawaban, penjelasan muncul setelahnya</small></div>${items.map((it, n) => `<div class="ls-ci" data-ci="${base + n}"><p class="ls-cq"${dirCls(it.q)}><b>${base + n + 1}.</b> ${mdInline(it.q)}</p>
-    <div class="ls-co">${it.o.map((o, i) => `<button type="button" class="ls-opt${isRtl(o.t) ? ' arx' : ''}" data-ok="${o.ok ? 1 : 0}" dir="${isRtl(o.t) ? 'rtl' : 'ltr'}"><span class="k">${keys[i] || i + 1}</span><span dir="auto">${mdInline(o.t)}</span></button>`).join('')}</div>
+    <div class="ls-co"${it.o.length && it.o.every((o) => isRtl(o.t)) ? ' dir="rtl"' : ''}>${it.o.map((o, i) => `<button type="button" class="ls-opt${isRtl(o.t) ? ' arx' : ''}" data-ok="${o.ok ? 1 : 0}" dir="${isRtl(o.t) ? 'rtl' : 'ltr'}"><span class="k">${keys[i] || i + 1}</span><span dir="auto">${mdInline(o.t)}</span></button>`).join('')}</div>
     <div class="ls-ce hidden"${dirCls(it.ex)}>${mdInline(it.ex)}</div></div>`).join('')}</div>`;
 }
 function mdLesson(src, lang) {
@@ -118,7 +118,8 @@ route(/^\/prep\/lesson\/(\d+)$/, async (id) => {
       <div class="lsn-ic">${sec.ic}</div>
       <div style="flex:1;min-width:240px"><div class="row mb8"><span class="chip" style="background:rgba(255,255,255,.18);color:#fff">${E} · ${esc(sec.id)}</span>${cefrChip(B.cefr || 'A2', 'Target')}<span class="chip" style="background:rgba(255,255,255,.18);color:#fff">Jenjang ${esc(B.name || '')}</span></div>
         <h1 class="mb0 ${ar ? 'ar-inline' : ''}" dir="auto">${esc(u.title)}</h1>${u.title_id ? `<div class="lsn-sub">${esc(u.title_id)}</div>` : ''}
-        ${u.summary ? `<p class="lsn-sum">${esc(u.summary)}</p>` : ''}</div>
+        ${u.summary ? `<p class="lsn-sum">${esc(u.summary)}</p>` : ''}
+        <div class="row mt8"><a class="btn pz-go" href="#/present/${lang}/set-${u.id}">🎬 Presentasikan</a><a class="btn pz-go ghost2" href="#/susun/${lang}/${u.level}">🧩 Satu level</a><small style="color:rgba(255,255,255,.8)">Slide otomatis dari panduan materi ini untuk TV lab</small></div></div>
       <div class="lsn-stat"><div><b>${num(st.tries || 0)}</b><small>kali kuis</small></div><div><b>${st.best != null ? num(st.best) : '–'}</b><small>nilai terbaik</small></div><div>${starsHTML(st.stars || 0)}<small>bintang</small></div></div></div></section>
     <div class="lsn-steps">${steps.map(([n, t, c]) => `<div class="lsn-step ${c}"><span>${c === 'done' ? '✓' : n}</span>${esc(t)}</div>`).join('<i class="lsn-arr">›</i>')}</div>
     <div class="lsn-sib">${(d.siblings || []).map((s) => `<a class="${s.id === u.id ? 'on' : ''}" href="#/prep/lesson/${s.id}">${SECTION[s.section]?.ic || ''} ${esc(SECTION[s.section]?.id || '')}${lessonRead(s.id) ? ' <small>✓</small>' : ''}</a>`).join('')}</div>
@@ -132,7 +133,7 @@ route(/^\/prep\/lesson\/(\d+)$/, async (id) => {
     <div class="card lsn-cta" id="lsCta"><div class="lsn-cta-ic">📝</div><div style="flex:1;min-width:240px"><h3 class="mb0">Siap mengerjakan kuis?</h3>
       <p class="muted mb0">Kuis berisi <b>${u.qcount} soal</b> ${esc(sec.id.toLowerCase())} yang memakai materi di atas. Nilai, bintang, dan pembahasan langsung keluar setelah dikumpulkan. Kerjakan setelah kamu paham targetnya.</p>
       <label class="check mt8"><input type="checkbox" id="lsRead" ${read ? 'checked' : ''}> Saya sudah membaca materi ini${L.cek ? ' dan mencoba cek pemahaman' : ''}</label></div>
-      <div class="col" style="min-width:200px"><a class="btn ${read ? '' : 'disabled'}" id="lsGo" href="#/unit/${u.id}">Saya siap → mulai kuis</a><a class="btn ghost" href="#/prep/${lang}">Kembali ke peta</a></div></div>`);
+      <div class="col" style="min-width:200px"><a class="btn ${read ? '' : 'disabled'}" id="lsGo" href="#/unit/${u.id}">Saya siap → mulai kuis</a><a class="btn ghost" href="#/present/${lang}/set-${u.id}">🎬 Presentasikan materi ini</a><a class="btn ghost" href="#/prep/${lang}">Kembali ke peta</a></div></div>`);
   const go2 = $('#lsGo'); const cb = $('#lsRead');
   const setRead = (v) => { read = v; lsSet(key, v ? '1' : null); go2.classList.toggle('disabled', !v); };
   cb.onchange = () => setRead(cb.checked);
@@ -200,6 +201,7 @@ route(/^\/bench\/(ar|en)$/, async (lang) => {
     <div class="bx-pre"><div class="card bx-pre-c"><div class="row" style="gap:16px"><div class="bx-seal">🎓</div><div><small class="muted">RUANG UJIAN</small><h2 class="mb0">Ujian Patokan ${E}</h2><div class="muted">${who}</div></div></div>
       <div class="bx-meta">${SEC_ORDER.map((k, i) => `<div><span>${i + 1}</span><b>${SECTION[k].ic} ${esc(SECTION[k].id)}</b><small>${num(b.bank?.[k] || 0)} soal · ${Math.round(Number((b.time || BENCH_TIME0)[k]) / 60)} menit</small></div>`).join('')}</div>
       <h4 class="mt16">Tata tertib</h4><ol class="steps">${benchRules(lang).map((x) => `<li>${x}</li>`).join('')}</ol>
+      <h4 class="mt16">🔒 Mode ujian terkunci</h4>${kunciRulesHTML('Ujian Patokan')}
       ${blocked ? `<div class="bx-stat off mt16"><div class="ic">🔒</div><div><b>${esc(blocked)}</b><p class="mb0">Kembali ke halaman persiapan dan tunggu arahan pengawas.</p></div></div><a class="btn ghost mt16" href="#/prep/${lang}/bench">Kembali</a>`
         : `<label class="check mt16"><input type="checkbox" id="bxAgree"> Saya sudah membaca tata tertib, memakai headset, dan siap mengerjakan dengan jujur.</label>
       <div class="bx-pin mt16"><label class="f">Kode ujian dari pengawas<input class="inp" id="bxPin" maxlength="12" autocomplete="off" spellcheck="false" placeholder="mis. K7Q2MD"></label>
@@ -217,8 +219,8 @@ route(/^\/bench\/(ar|en)$/, async (lang) => {
     catch (er) { e.target.disabled = false; e.target.textContent = 'Mulai ujian →'; exitFull(); toast(errMsg(er), 'bad'); }
   };
 });
-function goFull() { const d = document.documentElement; try { if (!document.fullscreenElement && d.requestFullscreen) { BX.ignoreUntil = Date.now() + 1500; d.requestFullscreen().catch(() => {}); } } catch { /* */ } }
-function exitFull() { try { if (document.fullscreenElement && document.exitFullscreen) { BX.ignoreUntil = Date.now() + 1500; document.exitFullscreen().catch(() => {}); } } catch { /* */ } }
+function goFull() { kunciFull(); } // layar penuh + kunci keyboard (kunci.js)
+function exitFull() { kunciExitFull(); }
 const BX = { ignoreUntil: 0, off: null };
 const bxKeys = (lang) => (lang === 'ar' ? ['أ', 'ب', 'ج', 'د', 'هـ'] : ['A', 'B', 'C', 'D', 'E']);
 
@@ -226,7 +228,7 @@ function benchRun(data, me) {
   if (BX.off) BX.off();
   const lang = data.lang; const ar = lang === 'ar'; const E = examName(lang);
   const skew = Date.parse(data.now) - Date.now(); const now = () => Date.now() + skew;
-  const B = S.bench = { data, ans: {}, flag: {}, plays: {}, blur: 0, fs: 0, si: 0, phase: 'intro', idx: 0, left: {}, end: 0, dirty: false, lastSave: 0, saving: false, saveErr: false, done: false };
+  const B = S.bench = { data, ans: {}, flag: {}, plays: {}, blur: 0, fs: 0, lk: 0, si: 0, phase: 'intro', idx: 0, left: {}, end: 0, dirty: false, lastSave: 0, saving: false, saveErr: false, done: false };
   B.secs = SEC_ORDER.map((k) => {
     const gis = data.groups.map((g, i) => (g.unit.section === k ? i : -1)).filter((i) => i >= 0);
     return { k, gis, qs: gis.flatMap((gi) => data.groups[gi].questions.map((q) => ({ ...q, gi }))) };
@@ -234,7 +236,7 @@ function benchRun(data, me) {
   B.secs.forEach((s) => { B.left[s.k] = Number(data.times?.[s.k]) || BENCH_TIME0[s.k]; });
   const dr = data.draft;
   if (dr) {
-    const s = dr.state || {}; B.ans = dr.answers || {}; B.flag = s.flag || {}; B.plays = s.plays || {}; B.blur = s.blur || 0; B.fs = s.fs || 0;
+    const s = dr.state || {}; B.ans = dr.answers || {}; B.flag = s.flag || {}; B.plays = s.plays || {}; B.blur = s.blur || 0; B.fs = s.fs || 0; B.lk = s.lk || 0;
     B.si = Math.min(Number(s.si) || 0, B.secs.length); B.phase = s.phase === 'run' ? 'run' : 'intro'; B.left = { ...B.left, ...(s.left || {}) };
     if (B.phase === 'run' && dr.at) { const k = B.secs[B.si]?.k; if (k) B.left[k] = Math.max(0, B.left[k] - (Date.parse(data.now) - Date.parse(dr.at)) / 1000); }
   }
@@ -246,7 +248,7 @@ function benchRun(data, me) {
   S.practice = { active: true, done: false, bench: true, leaveMsg: 'Ujian belum dikumpulkan. Keluar sekarang? Jawaban tersimpan, tetapi waktu ujian tetap berjalan.' };
 
   const curSec = () => B.secs[B.si]; const secLeft = () => (B.phase === 'run' ? Math.max(0, (B.end - now()) / 1000) : B.left[curSec()?.k] || 0);
-  const state = () => { const left = { ...B.left }; if (B.phase === 'run' && curSec()) left[curSec().k] = Math.round(secLeft()); return { si: B.si, phase: B.phase, left, plays: B.plays, flag: B.flag, blur: B.blur, fs: B.fs }; };
+  const state = () => { const left = { ...B.left }; if (B.phase === 'run' && curSec()) left[curSec().k] = Math.round(secLeft()); return { si: B.si, phase: B.phase, left, plays: B.plays, flag: B.flag, blur: B.blur, fs: B.fs, lk: KUNCI.cur ? KUNCI.cur.count() : B.lk }; };
   const saveDot = () => { const el = $('#bxSave'); if (el) el.innerHTML = B.saveErr ? '<span class="bad">⚠ Belum tersimpan · periksa koneksi</span>' : B.lastSave ? `✓ Tersimpan ${new Date(B.lastSave).toLocaleTimeString('id-ID', { timeZone: TZ, hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : 'Simpan otomatis aktif'; };
   const save = async () => {
     if (B.saving || B.done) return; B.saving = true; B.dirty = false;
@@ -367,20 +369,11 @@ function benchRun(data, me) {
     const t = Date.now(); if ((B.dirty && t - B.lastSave > 4000) || t - B.lastSave > 15000) save();
   }, 500);
   // pengawasan: pindah jendela & keluar layar penuh
-  const warn = (m) => { let w = $('#bxWarn'); if (!w) { w = document.createElement('div'); w.id = 'bxWarn'; w.className = 'bx-warn'; document.body.appendChild(w); } w.innerHTML = m; w.classList.add('show'); clearTimeout(BX.wt); BX.wt = setTimeout(() => w.classList.remove('show'), 5000); };
   const live = () => S.bench === B && !B.done && S.practice && S.practice.active && /^#\/bench\/(ar|en)$/.test(location.hash);
-  const onBlur = () => { if (!live() || Date.now() < BX.ignoreUntil) return; B.blur++; B.dirty = true; };
-  const onFocus = () => { if (live() && B.blur) warn(`⚠️ Kamu meninggalkan jendela ujian (${B.blur}×). Catatan ini dilaporkan ke pengawas.`); };
-  const onFs = () => {
-    if (!live()) return;
-    let ov = $('#bxFs');
-    if (!document.fullscreenElement && Date.now() >= BX.ignoreUntil) {
-      B.fs++; B.dirty = true;
-      if (!ov) { ov = document.createElement('div'); ov.id = 'bxFs'; ov.className = 'bx-fs'; document.body.appendChild(ov); }
-      ov.innerHTML = `<div class="card"><div style="font-size:40px">🖥️</div><h3>Kamu keluar dari layar penuh</h3><p class="muted">Tercatat ${B.fs}× dan dilaporkan ke pengawas. Waktu ujian tetap berjalan.</p><button class="btn lg" id="bxFsBack">Kembali ke layar penuh</button></div>`;
-      $('#bxFsBack', ov).onclick = () => { goFull(); ov.remove(); };
-    } else if (ov) ov.remove();
-  };
+  // pengawasan mode terkunci (kunci.js): pindah jendela/tab & keluar layar penuh dicatat, batas pelanggaran → kumpul otomatis
+  const kc = kunciOn({ attempt: data.attempt_id, n: B.lk, live,
+    onHit: (k, n) => { if (k === 'fs') B.fs++; else B.blur++; B.lk = n; B.dirty = true; save(); },
+    onLimit: () => { toast('Batas keluar layar tercapai. Jawaban dikumpulkan otomatis.', 'bad'); submit(); } });
   const onKey = (e) => {
     if (!live() || B.phase !== 'run' || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || $('.modal-bg')) return;
     const s = curSec(); const q = s.qs[B.idx];
@@ -390,12 +383,11 @@ function benchRun(data, me) {
   };
   const onCtx = (e) => { if (live()) e.preventDefault(); };
   const onCopy = (e) => { if (live()) e.preventDefault(); };
-  window.addEventListener('blur', onBlur); window.addEventListener('focus', onFocus); document.addEventListener('fullscreenchange', onFs);
   document.addEventListener('keydown', onKey); document.addEventListener('contextmenu', onCtx); document.addEventListener('copy', onCopy);
   const cleanup = BX.off = () => {
-    window.removeEventListener('blur', onBlur); window.removeEventListener('focus', onFocus); document.removeEventListener('fullscreenchange', onFs);
+    kc.off();
     document.removeEventListener('keydown', onKey); document.removeEventListener('contextmenu', onCtx); document.removeEventListener('copy', onCopy);
-    const ov = $('#bxFs'); if (ov) ov.remove(); document.body.classList.remove('bx-exam'); BX.off = null;
+    document.body.classList.remove('bx-exam'); BX.off = null;
   };
   if (data.resumed) toast('Ujian dilanjutkan. Jawaban sebelumnya sudah dimuat.', 'ok');
   draw();
@@ -432,7 +424,7 @@ function benchSheetHTML(o) {
     <p class="bx-sh-disc">Skor ini adalah skor Ujian Patokan laboratorium dengan format dan skala yang mengikuti TOEFL ITP/TOAFL, dipakai sebagai patokan nilai internal. Bukan skor resmi ETS atau lembaga penyelenggara TOAFL.</p>
     <div class="bx-sh-sig"><div><small>&nbsp;<br>Pengawas ujian</small><div class="ln"></div><b>${esc(o.by || '……………………………')}</b></div><div><small>${esc(info.place ? info.place + ', ' : '')}${esc(fmtLong(o.at))}<br>Kepala Laboratorium</small><div class="ln"></div><b>${esc(info.signer1_name || '……………………………')}</b></div></div></section>`;
 }
-const benchFlags = (m, late) => { const p = []; if (m?.blur) p.push(`meninggalkan jendela ujian ${m.blur}×`); if (m?.fs_exit) p.push(`keluar layar penuh ${m.fs_exit}×`); if (late) p.push('dikumpulkan melewati batas waktu'); return p.join(', '); };
+const benchFlags = (m, late, lk) => { const p = []; if (m?.blur) p.push(`meninggalkan jendela ujian ${m.blur}×`); if (m?.fs_exit) p.push(`keluar layar penuh ${m.fs_exit}×`); if (lk?.auto) p.push('dikumpulkan otomatis karena mencapai batas keluar layar'); else if (!m?.blur && !m?.fs_exit && Number(lk?.n) > 0) p.push(`keluar dari layar ujian ${lk.n}×`); if (late) p.push('dikumpulkan melewati batas waktu'); return p.join(', '); };
 function printBench(list, title = 'Laporan Ujian Patokan') {
   const old = $('#bxPrint'); if (old) old.remove();
   const box = document.createElement('div'); box.id = 'bxPrint'; box.setAttribute('data-noi18n', ''); box.dir = 'ltr'; box.lang = 'id';
@@ -448,7 +440,7 @@ route(/^\/bench\/report\/([0-9a-f-]+)$/, async (id) => {
   shell('prep', spinner());
   const [, r] = await Promise.all([loadMe(), rpc('lab_attempt_review', { p_token: S.token, p_attempt: id })]);
   const x = r.extra || {}; const s = r.student || {}; const lang = r.lang;
-  const o = { id, lang, name: s.full_name, stambuk: s.stambuk, kelas: s.rombel || (s.kelas ? `Kelas ${s.kelas}` : ''), at: r.submitted_at, total: x.total, cefr: x.cefr, sections: x.sections, flags: benchFlags(x.meta, x.late) };
+  const o = { id, lang, name: s.full_name, stambuk: s.stambuk, kelas: s.rombel || (s.kelas ? `Kelas ${s.kelas}` : ''), at: r.submitted_at, total: x.total, cefr: x.cefr, sections: x.sections, flags: benchFlags(x.meta, x.late, r.lock) };
   shell('prep', `<div class="crumb"><a href="#/prep/${lang}/bench">Persiapan ${examName(lang)}</a> › Laporan Ujian Patokan</div>
     <div class="row between mb16"><h1 class="mb0">Laporan nilai</h1><div class="row"><button class="btn" id="bxPrint1">🖨️ Cetak / simpan PDF</button><a class="btn ghost" href="#/prep/${lang}/bench">Kembali</a></div></div>
     <div class="bx-preview" data-noi18n>${benchSheetHTML(o)}</div>
@@ -474,7 +466,7 @@ route(/^\/admin\/bench$/, async () => {
     const w = d.window || {}; const from = w.from ? Date.parse(w.from) : 0; const q = BX_ADM.f.q.toLowerCase();
     return (d.results || []).filter((r) => (!BX_ADM.f.lang || r.lang === BX_ADM.f.lang) && (BX_ADM.f.scope !== 'session' || (from && Date.parse(r.started_at) >= from)) && (!q || `${r.name} ${r.stambuk} ${r.kelas}`.toLowerCase().includes(q)));
   };
-  const sheetOf = (r) => ({ id: r.id, lang: r.lang, name: r.name, stambuk: r.stambuk, kelas: r.kelas, at: r.submitted_at, total: r.total, cefr: r.cefr, sections: r.sections, flags: benchFlags(r.meta, r.late), by: S.adm?.full_name });
+  const sheetOf = (r) => ({ id: r.id, lang: r.lang, name: r.name, stambuk: r.stambuk, kelas: r.kelas, at: r.submitted_at, total: r.total, cefr: r.cefr, sections: r.sections, flags: benchFlags(r.meta, r.late, r.lock), by: S.adm?.full_name });
   const draw = () => {
     const w = d.window || {}; const open = d.open_ar || d.open_en; const T0 = { ...BENCH_TIME0, ...(d.time || {}) };
     const rows = rowsF(); const sub = rows.filter((r) => r.status === 'submitted' && !r.void); const prog = rows.filter((r) => r.status === 'started');
@@ -491,10 +483,10 @@ route(/^\/admin\/bench$/, async () => {
         ${isAdmin() ? '<button class="btn ghost sm mt8" id="bxTime">Simpan waktu</button>' : '<small class="muted">Pengaturan waktu dan pembahasan hanya untuk admin.</small>'}</div></div>
       <div class="card mt16"><div class="card-h"><h3>Bank soal</h3><small>bagian tanpa bank khusus memakai soal latihan semua jenjang</small></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Tes</th>${SEC_ORDER.map((k) => `<th class="num">${SECTION[k].ic} ${esc(SECTION[k].id)}</th>`).join('')}<th></th></tr></thead><tbody>
         ${['ar', 'en'].map((l) => `<tr><td><b>${examName(l)}</b></td>${SEC_ORDER.map((k) => { const v = d.bank?.[l]?.[k] || {}; return `<td class="num">${v.bench ? `<b>${v.bench}</b> soal ujian` : `<span class="chip warn">pakai ${v.practice || 0} soal latihan</span>`}</td>`; }).join('')}<td><a class="btn ghost sm" href="#/admin/materials/bench/${l}/2">Kelola bank</a></td></tr>`).join('')}</tbody></table></div></div>
-      <div class="grid g4 mt16"><div class="kpi"><div class="lbl">Sudah mengumpulkan</div><div class="val">${sub.length}</div></div><div class="kpi"><div class="lbl">Sedang mengerjakan</div><div class="val">${prog.length}</div></div><div class="kpi"><div class="lbl">Rata-rata skor</div><div class="val">${num(avg)}</div></div><div class="kpi"><div class="lbl">Catatan pengawasan</div><div class="val">${rows.filter((r) => benchFlags(r.meta, r.late)).length}</div></div></div>
+      <div class="grid g4 mt16"><div class="kpi"><div class="lbl">Sudah mengumpulkan</div><div class="val">${sub.length}</div></div><div class="kpi"><div class="lbl">Sedang mengerjakan</div><div class="val">${prog.length}</div></div><div class="kpi"><div class="lbl">Rata-rata skor</div><div class="val">${num(avg)}</div></div><div class="kpi"><div class="lbl">Catatan pengawasan</div><div class="val">${rows.filter((r) => benchFlags(r.meta, r.late, r.lock)).length}</div></div></div>
       <div class="card mt16"><div class="row between mb8"><h3 class="mb0">Hasil ujian</h3><div class="row"><input class="inp" id="bxQ" placeholder="Cari nama / stambuk / kelas" value="${esc(BX_ADM.f.q)}" style="width:220px"><select class="inp" id="bxL" style="width:auto">${langOpts(BX_ADM.f.lang, 'Semua tes')}</select><select class="inp" id="bxS" style="width:auto"><option value="session" ${BX_ADM.f.scope === 'session' ? 'selected' : ''}>Sesi terakhir</option><option value="all" ${BX_ADM.f.scope === 'all' ? 'selected' : ''}>Semua sesi</option></select></div></div>
         <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Nama</th><th>Kelas</th><th>Tes</th><th>Status</th>${SEC_ORDER.map((k) => `<th class="num">${SECTION[k].ic}</th>`).join('')}<th class="num">Skor</th><th>CEFR</th><th>Catatan</th><th></th></tr></thead><tbody>
-        ${rows.map((r) => { const f = benchFlags(r.meta, r.late); return `<tr class="${r.void ? 'bx-void' : ''}"><td><b>${esc(r.name)}</b><br><small class="muted">${esc(r.stambuk || '')}</small></td><td>${esc(r.kelas || '')}</td><td>${examName(r.lang)}</td>
+        ${rows.map((r) => { const f = benchFlags(r.meta, r.late, r.lock); return `<tr class="${r.void ? 'bx-void' : ''}"><td><b>${esc(r.name)}</b><br><small class="muted">${esc(r.stambuk || '')}</small></td><td>${esc(r.kelas || '')}</td><td>${examName(r.lang)}</td>
           <td>${r.void ? '<span class="chip gray">Dibatalkan</span>' : r.status === 'submitted' ? `<span class="chip ok">Selesai</span><br><small class="muted">${tm(r.submitted_at)} · ${fmtDur(r.duration)}</small>` : `<span class="chip warn">Mengerjakan</span><br><small class="muted">mulai ${tm(r.started_at)}${r.draft_at ? ` · simpan ${tm(r.draft_at)}` : ''}</small>`}</td>
           ${SEC_ORDER.map((k) => { const v = r.sections?.[k]; return `<td class="num">${v ? `${v.scaled}<br><small class="muted">${v.correct}/${v.total}</small>` : '–'}</td>`; }).join('')}
           <td class="num"><b>${r.total != null ? num(r.total) : '–'}</b></td><td>${r.cefr ? cefrChip(r.cefr, '') : ''}</td><td>${f ? `<small class="bad">${esc(f)}</small>` : '<small class="muted">–</small>'}</td>
@@ -521,7 +513,7 @@ route(/^\/admin\/bench$/, async () => {
     { label: 'Nama', get: 'name' }, { label: 'Stambuk', get: 'stambuk' }, { label: 'Kelas', get: 'kelas' }, { label: 'Tes', get: (r) => examName(r.lang) }, { label: 'Status', get: (r) => (r.void ? 'dibatalkan' : r.status === 'submitted' ? 'selesai' : 'mengerjakan') },
     { label: 'Mulai', get: (r) => fmtDT(r.started_at) }, { label: 'Kumpul', get: (r) => fmtDT(r.submitted_at) }, { label: 'Durasi (menit)', get: (r) => (r.duration ? Math.round(r.duration / 60) : '') },
     ...SEC_ORDER.flatMap((k) => [{ label: `${SECTION[k].id} benar`, get: (r) => (r.sections?.[k] ? `${r.sections[k].correct}/${r.sections[k].total}` : '') }, { label: `${SECTION[k].id} skor`, get: (r) => r.sections?.[k]?.scaled ?? '' }]),
-    { label: 'Skor total', get: (r) => r.total ?? '' }, { label: 'CEFR', get: (r) => r.cefr || '' }, { label: 'Catatan', get: (r) => benchFlags(r.meta, r.late) }]));
+    { label: 'Skor total', get: (r) => r.total ?? '' }, { label: 'CEFR', get: (r) => r.cefr || '' }, { label: 'Catatan', get: (r) => benchFlags(r.meta, r.late, r.lock) }]));
   $('#bxPrAll').onclick = () => { const list = rowsF().filter((r) => r.status === 'submitted' && !r.void).map(sheetOf); if (!list.length) return toast('Belum ada hasil untuk dicetak.', 'bad'); printBench(list, `Laporan Ujian Patokan · ${list.length} santri`); };
   S.timer = setInterval(async () => { if (!/^#\/admin\/bench$/.test(location.hash) || $('.modal-bg') || document.activeElement?.id === 'bxQ') return; try { d = await admRpc('lab_admin_bench'); draw(); } catch { /* */ } }, 20000);
 });

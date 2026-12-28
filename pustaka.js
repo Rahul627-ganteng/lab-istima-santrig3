@@ -60,8 +60,9 @@ function drawPustaka(el, lang, P) {
   el.innerHTML = `<div class="card lib-head"><div class="lib-head-ic">📚</div><div style="flex:1;min-width:240px"><h2 class="mb0">Pustaka materi ${E}</h2>
       <p class="muted mb0">${all.length} topik dari dasar sampai mahir untuk semua kemampuan, lengkap dengan contoh, tabel, dan cek pemahaman. Disusun dari format resmi ${lang === 'ar' ? 'TOAFL di perguruan tinggi Islam Indonesia' : 'TOEFL ITP (ETS)'} dan pola soal yang paling sering keluar.</p>
       <div class="row mt8" style="gap:10px;align-items:center"><div class="bar" style="flex:1;max-width:360px;height:8px"><i style="width:${pct}%"></i></div><small><b>${done}</b>/${all.length} topik selesai</small></div></div>
-      ${next ? `<a class="btn" href="#/prep/${lang}/lib/${next.id}">${done ? 'Lanjutkan' : 'Mulai'}: ${esc(next.title)} →</a>` : '<span class="chip ok">✓ Semua topik selesai</span>'}</div>
-    <div class="lib-lvhead"><b>Kriteria level</b><small class="muted">Pilih level untuk menyaring topik. Setiap topik juga bisa dipresentasikan di TV lab lewat tombol 🎬 Presentasikan.</small></div>
+      <div class="col" style="gap:8px;min-width:220px">${next ? `<a class="btn" href="#/prep/${lang}/lib/${next.id}">${done ? 'Lanjutkan' : 'Mulai'}: ${esc(next.title)} →</a>` : '<span class="chip ok">✓ Semua topik selesai</span>'}
+        <a class="btn ghost" id="libCompose" href="#/susun/${lang}/${LIB_F.lv !== 'all' ? LIB_F.lv : 1}">🧩 Susun presentasi per level</a></div></div>
+    <div class="lib-lvhead"><b>Kriteria level</b><small class="muted">Pilih level untuk menyaring topik. Setiap topik bisa dipresentasikan di TV lab lewat tombol 🎬 Presentasikan, atau gabungkan satu level penuh lewat 🧩 Susun presentasi.</small></div>
     ${libLvLegend(all, LIB_F.lv)}
     <div class="lib-tools"><div class="lib-chips">${[['all', '🗂️', 'Semua']].concat(P.skills.map((s) => [s.key, s.ic, s.name])).map(([k, ic, n]) => {
       const list = k === 'all' ? all : all.filter((t) => t.skill === k); const d = list.filter((t) => libDone(lang, t.id)).length;
@@ -81,7 +82,7 @@ function drawPustaka(el, lang, P) {
     }).join('');
     $('#libList').innerHTML = html || '<div class="card empty">Topik tidak ditemukan. Coba kata kunci lain.</div>';
   };
-  $$('[data-lv]', el).forEach((b) => { b.onclick = () => { LIB_F.lv = b.dataset.lv; $$('[data-lv]', el).forEach((x) => x.classList.toggle('on', x === b)); list(); }; });
+  $$('[data-lv]', el).forEach((b) => { b.onclick = () => { LIB_F.lv = b.dataset.lv; $$('[data-lv]', el).forEach((x) => x.classList.toggle('on', x === b)); const c = $('#libCompose'); if (c) c.href = `#/susun/${lang}/${LIB_F.lv !== 'all' ? LIB_F.lv : 1}`; list(); }; });
   $$('[data-ls]', el).forEach((b) => { b.onclick = () => { LIB_F.skill = b.dataset.ls; $$('[data-ls]', el).forEach((x) => x.classList.toggle('on', x === b)); list(); }; });
   $('#libQ').oninput = (e) => { LIB_F.q = e.target.value; clearTimeout(LIB_F.t); LIB_F.t = setTimeout(list, 200); };
   list();

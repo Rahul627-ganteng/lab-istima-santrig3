@@ -649,6 +649,7 @@ Object.assign(window.I18N_DICT.ar, {
 "Bagian": "الجزء"
 });
 window.I18N_PATTERNS.en.unshift(
+  [/^Tuntaskan (\d+) stage$/, "Finish $1 stages"],
   [/^(\d+) simulasi$/, "$1 simulation(s)"],
   [/^(\d+) dari 6 level$/, "$1 of 6 levels"],
   [/^(\d+)\/(\d+) stage lulus$/, "$1/$2 stages passed"],
@@ -664,6 +665,7 @@ window.I18N_PATTERNS.en.unshift(
   [/^Mulai putar untuk menghitung waktu simak \((.+)\)$/, "Press play to start the listening timer ($1)"]
 );
 window.I18N_PATTERNS.ar.unshift(
+  [/^Tuntaskan (\d+) stage$/, "أتمم $1 مراحل"],
   [/^(\d+) simulasi$/, "$1 محاكاة"],
   [/^(\d+) dari 6 level$/, "$1 من 6 مستويات"],
   [/^(\d+)\/(\d+) stage lulus$/, "$1/$2 مراحل مجتازة"],
