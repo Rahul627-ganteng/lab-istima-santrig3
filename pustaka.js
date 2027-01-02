@@ -96,7 +96,7 @@ route(/^\/prep\/(ar|en)\/lib\/([a-z0-9-]+)$/, async (lang, id) => {
   const t = P.find(id); if (!t) { go(`/prep/${lang}/lib`); return; }
   const sk = P.skills.find((s) => s.key === t.skill); const all = P.flat; const i = all.indexOf(t);
   const prev = all[i - 1]; const nxt = all[i + 1]; const E = examName(lang);
-  const L = mdLesson(t.md, lang); const got = {}; let done = libDone(lang, t.id);
+  const L = mdLesson(t.md, lang, { latih: true }); const got = {}; let done = libDone(lang, t.id);
   const secOf = { listening: 'listening', structure: 'structure', reading: 'reading' }[t.skill];
   shell('prep', `<div class="crumb"><a href="#/prep/${lang}/lib">Pustaka ${E}</a> › ${esc(sk.name)}</div>
     <section class="hero lsn-hero b${t.level}">${WAVE}<div class="lsn-hero-in">
@@ -132,6 +132,7 @@ route(/^\/prep\/(ar|en)\/lib\/([a-z0-9-]+)$/, async (lang, id) => {
     const bar = $('#lsBar'); if (bar) bar.style.width = `${Math.round((c * 100) / L.cek)}%`;
     if (c === L.cek && !done) { setDone(true); toast('Cek pemahaman selesai. Topik ditandai selesai.', 'ok'); }
   });
+  fillLatih($('.lsn-body'), lang, t, P); // latihan langsung di akhir tiap bagian
   if ('IntersectionObserver' in window && L.toc.length) {
     const links = $$('.lsn-toc [data-to^="ls"]:not([data-cta])');
     const io = new IntersectionObserver((es) => { es.forEach((en) => { if (en.isIntersecting) links.forEach((l) => l.classList.toggle('on', l.dataset.to === en.target.id)); }); }, { rootMargin: '-20% 0px -70% 0px' });

@@ -1342,3 +1342,31 @@ body.kc-on{user-select:none;-webkit-user-select:none}
 .pzc-mv{display:flex;gap:4px;flex:none}.pzc-mv .btn{padding:4px 8px;min-width:0}
 .pzc-cta{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 @media (max-width:600px){.pzc-item .btn{display:none}.pzc-order{position:static}}
+/* latihan langsung (latih.js) */
+.ls-latih{border-color:#F5C451;background:#FFFDF5}
+.ls-latih .ls-cek-h{background:linear-gradient(90deg,#B7791F,#D69E2E);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ls-latih .ls-cek-h small{color:#FEF3C7}
+.ls-latih .ls-re{margin-left:auto;background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.5)}
+.ls-latih .ls-re:hover{background:rgba(255,255,255,.28)}
+.ls-au{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.ls-au-tr{flex-basis:100%;display:flex;flex-direction:column;gap:2px;background:#fff;border:1px dashed var(--line);border-radius:10px;padding:8px 12px;font-size:15px}
+.ls-ps{background:#fff;border-left:4px solid #D69E2E;border-radius:10px;padding:10px 14px;margin-bottom:10px;line-height:1.7}
+.ls-ps.arx,.ls-ps[dir=rtl]{border-left:0;border-right:4px solid #D69E2E}
+.ls-latih-slot:empty{display:none}
+.pz .pz-latihslide .pz-kick{color:#B7791F}
+.pz .pz-latihslide .ls-au{margin-bottom:14px}.pz .pz-latihslide .ls-au .btn{font-size:20px;padding:10px 18px}
+.pz .pz-latihslide .ls-au-tr{font-size:24px}
+.pz .pz-latihslide .ls-ps{font-size:26px;margin-bottom:14px}
+.pz .pz-latihslide .ls-ci+.ls-ci{margin-top:18px;padding-top:14px;border-top:1px dashed var(--line)}
+/* penyusun gabungan level */
+.pzc-lvbar{display:grid;grid-template-columns:auto repeat(4,minmax(0,1fr));gap:10px;align-items:stretch}
+.pzc-lvbar>.muted{align-self:center;font-weight:700}
+@media (max-width:900px){.pzc-lvbar{grid-template-columns:1fr 1fr}.pzc-lvbar>.muted{grid-column:1/-1}}
+.pzc-only{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0 4px}
+.pzc-lvh{display:flex;gap:8px;align-items:center;margin:16px 0 2px;padding-top:10px;border-top:2px solid var(--line)}
+.pzc-lvh:first-of-type{border-top:0;padding-top:0}
+/* ulangi acara kehadiran */
+.rp-list{display:flex;flex-wrap:wrap;gap:6px}
+.rp-d{display:inline-flex;align-items:center;gap:6px}.rp-d small{opacity:.6}
+.rp-d button{border:0;background:transparent;font-size:16px;line-height:1;cursor:pointer;color:var(--muted);padding:0 2px}
+.rp-d button:hover{color:var(--bad)}

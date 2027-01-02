@@ -56,9 +56,10 @@ function mdCek(lines, lang, base) {
     <div class="ls-co"${it.o.length && it.o.every((o) => isRtl(o.t)) ? ' dir="rtl"' : ''}>${it.o.map((o, i) => `<button type="button" class="ls-opt${isRtl(o.t) ? ' arx' : ''}" data-ok="${o.ok ? 1 : 0}" dir="${isRtl(o.t) ? 'rtl' : 'ltr'}"><span class="k">${keys[i] || i + 1}</span><span dir="auto">${mdInline(o.t)}</span></button>`).join('')}</div>
     <div class="ls-ce hidden"${dirCls(it.ex)}>${mdInline(it.ex)}</div></div>`).join('')}</div>`;
 }
-function mdLesson(src, lang) {
+function mdLesson(src, lang, opt = {}) {
   const lines = String(src || '').replace(/\r/g, '').split('\n');
-  const toc = []; let i = 0; let cekN = 0;
+  const toc = []; let i = 0; let cekN = 0; let secCek = false; let slots = 0;
+  const slot = () => { if (!opt.latih || !toc.length || secCek) return ''; slots++; return '<div class="ls-latih-slot"></div>'; }; // latihan langsung di akhir tiap bagian
   const STOP = /^(:::|## |### |\||[-*] |\d+[.)] )/;
   const parse = (inBox) => {
     let out = '';
@@ -69,10 +70,10 @@ function mdLesson(src, lang) {
       let m;
       if ((m = t.match(/^:::(\w+)$/))) {
         i++;
-        if (m[1] === 'cek') { const L = []; while (i < lines.length && lines[i].trim() !== ':::') L.push(lines[i++]); i++; const before = cekN; cekN += L.filter((x) => x.trim().startsWith('?')).length; out += mdCek(L, lang, before); } else { const b = BOX[m[1]] || ['📌', '']; out += `<div class="ls-box ls-${m[1]}"><div class="ls-box-h">${b[0]} ${b[1]}</div>${parse(true)}</div>`; }
+        if (m[1] === 'cek') { secCek = true; const L = []; while (i < lines.length && lines[i].trim() !== ':::') L.push(lines[i++]); i++; const before = cekN; cekN += L.filter((x) => x.trim().startsWith('?')).length; out += mdCek(L, lang, before); } else { const b = BOX[m[1]] || ['📌', '']; out += `<div class="ls-box ls-${m[1]}"><div class="ls-box-h">${b[0]} ${b[1]}</div>${parse(true)}</div>`; }
         continue;
       }
-      if (t.startsWith('## ')) { const h = t.slice(3); const id = `ls${toc.length}`; toc.push([id, h]); out += `<h3 class="ls-h" id="${id}"${dirCls(h)}>${mdInline(h)}</h3>`; i++; continue; }
+      if (t.startsWith('## ')) { const h = t.slice(3); if (!inBox) { out += slot(); secCek = false; } const id = `ls${toc.length}`; toc.push([id, h]); out += `<h3 class="ls-h" id="${id}"${dirCls(h)}>${mdInline(h)}</h3>`; i++; continue; }
       if (t.startsWith('### ')) { out += `<h4 class="ls-h4"${dirCls(t.slice(4))}>${mdInline(t.slice(4))}</h4>`; i++; continue; }
       if (t.startsWith('|')) { const rows = []; while (i < lines.length && lines[i].trim().startsWith('|')) rows.push(lines[i++].trim()); out += mdTable(rows); continue; }
       if (/^[-*] /.test(t) || /^\d+[.)] /.test(t)) {
@@ -85,8 +86,8 @@ function mdLesson(src, lang) {
     }
     return out;
   };
-  const html = parse(false);
-  return { html, toc, cek: cekN };
+  let html = parse(false); html += slot();
+  return { html, toc, cek: cekN, slots };
 }
 function bindCek(root, onAnswer) {
   $$('.ls-ci', root).forEach((ci) => {
@@ -110,7 +111,7 @@ route(/^\/prep\/lesson\/(\d+)$/, async (id) => {
   shell('prep', spinner());
   const [, d] = await Promise.all([loadMe(), rpc('lab_prep_lesson', { p_token: S.token, p_unit: Number(id) })]);
   const u = d.unit; const st = d.stats || {}; const lang = u.lang; const ar = lang === 'ar'; const B = BANDS[u.level] || {}; const sec = SECTION[u.section] || SECTION.structure; const E = examName(lang);
-  const L = mdLesson(u.lesson || '', lang); const key = `lab_lesson_${u.id}`;
+  const L = mdLesson(u.lesson || '', lang, { latih: true }); const key = `lab_lesson_${u.id}`;
   const got = {}; let read = lessonRead(u.id) || Number(st.tries) > 0;
   const steps = [['1', 'Pelajari materi', 'on'], ['2', `Kuis latihan · ${u.qcount} soal`, st.passed ? 'done' : ''], ['3', 'Simulasi & Ujian patokan', '']];
   shell('prep', `<div class="crumb"><a href="#/prep/${lang}">Persiapan ${E}</a> › Jenjang ${esc(B.name || u.level)} › ${esc(sec.id)}</div>
@@ -143,6 +144,7 @@ route(/^\/prep\/lesson\/(\d+)$/, async (id) => {
     got[n] = 1; const c = Object.keys(got).length; const el = $('#lsCnt'); if (el) el.textContent = `${c}/${L.cek}`; const bar = $('#lsBar'); if (bar) bar.style.width = `${Math.round((c * 100) / L.cek)}%`;
     if (c === L.cek && !cb.checked) { cb.checked = true; setRead(true); toast('Cek pemahaman selesai. Kuis siap dikerjakan.', 'ok'); }
   });
+  loadPustaka(lang).then((P) => fillLatih($('.lsn-body'), lang, { kind: 'set', skill: u.section, level: u.level }, P)).catch(() => {}); // latihan langsung tiap bagian
   if ('IntersectionObserver' in window && L.toc.length) {
     const links = $$('.lsn-toc [data-to^="ls"]');
     const io = new IntersectionObserver((es) => { es.forEach((en) => { if (en.isIntersecting) links.forEach((l) => l.classList.toggle('on', l.dataset.to === en.target.id)); }); }, { rootMargin: '-20% 0px -70% 0px' });

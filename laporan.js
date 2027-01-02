@@ -300,9 +300,74 @@ route(/^\/admin\/attendance$/, async () => {
   await load();
 });
 
+/* ulangi acara ke tanggal lain: judul, jam, tempat, gelombang, dan daftar peserta disalin; status mulai dari "belum dicatat" */
+const DOW = ['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const addDays = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return isoD(d); };
+function openRepeatModal(D, onDone) {
+  const e = D.event; const n = D.rows.length; let dates = new Set([addDays(e.event_date, 7)]);
+  const wd0 = new Date(e.event_date + 'T00:00:00').getDay();
+  const m = modal({ title: '🔁 Ulangi acara', wide: true, body: `<div class="col">
+    <p class="muted mt0">Acara <b>${esc(e.title)}</b> (${dLong(e.event_date)}${e.starts ? `, ${hm(e.starts)}${e.ends ? '–' + hm(e.ends) : ''}` : ''}) disalin ke tanggal lain beserta <b>${n} peserta</b>, jadi tidak perlu impor Excel lagi. Status kehadiran di acara baru dimulai dari <i>belum dicatat</i>. Bila di tanggal itu sudah ada acara yang sama, pesertanya digabungkan.</p>
+    <div class="rp-tabs row" style="gap:6px"><button type="button" class="btn sm" data-md="pick">📅 Pilih tanggal</button><button type="button" class="btn ghost sm" data-md="rule">🔁 Berulang</button></div>
+    <div data-pane="pick"><div class="row" style="gap:8px;flex-wrap:wrap"><input class="inp" type="date" id="rpD" value="${addDays(e.event_date, 1)}" style="max-width:200px"><button class="btn ghost sm" id="rpAdd">+ Tambah tanggal</button>
+      <button class="btn ghost sm" data-q="1">Besok dari acara</button><button class="btn ghost sm" data-q="7">Pekan depan</button><button class="btn ghost sm" data-q="14">2 pekan lagi</button></div></div>
+    <div data-pane="rule" class="hidden"><div class="grid g3"><label class="f">Ulangi setiap<select class="inp" id="rpEv"><option value="week">Pekan, hari yang sama (${DOW[wd0]})</option><option value="day">Hari</option><option value="days">Hari tertentu dalam pekan</option></select></label>
+      <label class="f">Mulai<input class="inp" type="date" id="rpFrom" value="${addDays(e.event_date, 1)}"></label><label class="f">Sampai<input class="inp" type="date" id="rpTo" value="${addDays(e.event_date, 28)}"></label></div>
+      <div id="rpDays" class="row hidden" style="gap:10px;flex-wrap:wrap">${[6, 0, 1, 2, 3, 4, 5].map((d) => `<label class="row" style="gap:4px"><input type="checkbox" value="${d}" ${d === wd0 ? 'checked' : ''}> ${DOW[d]}</label>`).join('')}</div>
+      <div class="row mt8" style="gap:8px"><label class="row" style="gap:6px"><input type="checkbox" id="rpNoFri" checked> Lewati hari Jumat</label><button class="btn ghost sm" id="rpGen">Buat daftar tanggal</button></div></div>
+    <div><b>Tanggal acara baru</b> <small class="muted" id="rpCnt"></small><div id="rpList" class="rp-list mt8"></div></div>
+    <div class="row end"><button class="btn ghost" data-close>Batal</button><button class="btn" id="rpGo">Buat acara</button></div></div>`,
+  onMount: (mm) => {
+    const el = mm.el;
+    const paint = () => {
+      const L = [...dates].filter((d) => d && d !== e.event_date).sort();
+      $('#rpList', el).innerHTML = L.length ? L.map((d) => `<span class="chip rp-d">${dShort(d)} <small>${d.slice(0, 4)}</small><button type="button" title="Hapus" data-x="${d}">×</button></span>`).join('') : '<span class="muted">Belum ada tanggal. Tambahkan tanggal di atas.</span>';
+      $('#rpCnt', el).textContent = L.length ? `· ${L.length} acara` : ''; $('#rpGo', el).textContent = L.length ? `Buat ${L.length} acara` : 'Buat acara'; $('#rpGo', el).disabled = !L.length;
+      $$('[data-x]', el).forEach((b) => { b.onclick = () => { dates.delete(b.dataset.x); paint(); }; });
+    };
+    $$('[data-md]', el).forEach((b) => { b.onclick = () => { $$('[data-md]', el).forEach((x) => x.classList.toggle('ghost', x !== b)); $$('[data-pane]', el).forEach((p) => p.classList.toggle('hidden', p.dataset.pane !== b.dataset.md)); }; });
+    $('#rpAdd', el).onclick = () => { const v = $('#rpD', el).value; if (v) { dates.add(v); paint(); } };
+    $$('[data-q]', el).forEach((b) => { b.onclick = () => { dates.add(addDays(e.event_date, Number(b.dataset.q))); paint(); }; });
+    $('#rpEv', el).onchange = (ev) => $('#rpDays', el).classList.toggle('hidden', ev.target.value !== 'days');
+    $('#rpGen', el).onclick = () => {
+      const f = $('#rpFrom', el).value; const t = $('#rpTo', el).value; const mode = $('#rpEv', el).value; const noFri = $('#rpNoFri', el).checked;
+      if (!f || !t || t < f) return toast('Isi tanggal mulai dan sampai dengan benar.', 'bad');
+      const pick = new Set($$('#rpDays input:checked', el).map((x) => Number(x.value))); const out = [];
+      for (let d = f; d <= t && out.length < 90; d = addDays(d, 1)) {
+        const w = new Date(d + 'T00:00:00').getDay();
+        if (noFri && w === 5) continue;
+        if (mode === 'week' && w !== wd0) continue;
+        if (mode === 'days' && !pick.has(w)) continue;
+        out.push(d);
+      }
+      if (!out.length) return toast('Tidak ada tanggal yang cocok dengan pola itu.', 'bad');
+      dates = new Set(out); paint(); toast(`${out.length} tanggal disiapkan. Periksa daftarnya, hapus yang libur.`, 'ok');
+    };
+    $('[data-close]', el).onclick = () => mm.close();
+    $('#rpGo', el).onclick = async () => {
+      const L = [...dates].filter((d) => d !== e.event_date).sort(); if (!L.length) return;
+      if (L.length > 90) return toast('Maksimal 90 tanggal sekali buat.', 'bad');
+      $('#rpGo', el).disabled = true;
+      try {
+        const r = await admRpc('lab_admin_att_repeat', { p_id: e.id, p_dates: L });
+        const made = r.events.filter((x) => x.new).length; const merged = r.events.length - made;
+        $('.col', el).innerHTML = `<p>✅ <b>${made} acara baru</b> dibuat${merged ? `, ${merged} acara yang sudah ada digabung pesertanya` : ''}. Masing-masing berisi ${r.people} peserta.</p>
+          <div class="rp-list">${r.events.map((x) => `<a class="chip ${x.new ? 'ok' : ''}" href="#/admin/attendance/${x.id}">${dShort(x.date)}${x.new ? '' : ' · digabung'}</a>`).join('')}</div>
+          <div class="row end mt16"><button class="btn ghost" data-close2>Tutup</button><button class="btn" data-month="${L[0].slice(0, 7)}">Lihat di daftar acara</button></div>`;
+        $('[data-close2]', el).onclick = () => mm.close();
+        $('[data-month]', el).onclick = (ev) => { A.attMon = ev.target.dataset.month; mm.close(); go('/admin/attendance'); };
+        $$('.rp-list a', el).forEach((a) => a.addEventListener('click', () => mm.close()));
+        onDone && onDone(r);
+      } catch (er) { $('#rpGo', el).disabled = false; handleErr(er); }
+    };
+    paint();
+  } });
+  return m;
+}
+
 route(/^\/admin\/attendance\/(\d+)$/, async (id) => {
   if (!needAdmin()) return; await loadAdm();
-  admShell('attendance', 'Daftar hadir', spinner(), `<a class="btn ghost sm" href="#/admin/minutes?event=${id}">🧾 Berita acara</a><a class="btn ghost sm" href="#/admin/gallery?event=${id}">📸 Galeri</a><button class="btn ghost sm" data-print="#attSheet" data-name="daftar-hadir">🖨️ Cetak daftar hadir</button><button class="btn ghost sm" id="evEd">✏️ Ubah acara</button>`);
+  admShell('attendance', 'Daftar hadir', spinner(), `<a class="btn ghost sm" href="#/admin/minutes?event=${id}">🧾 Berita acara</a><a class="btn ghost sm" href="#/admin/gallery?event=${id}">📸 Galeri</a><button class="btn ghost sm" data-print="#attSheet" data-name="daftar-hadir">🖨️ Cetak daftar hadir</button><button class="btn sm" id="evRep">🔁 Ulangi acara</button><button class="btn ghost sm" id="evEd">✏️ Ubah acara</button>`);
   let D = await admRpc('lab_admin_att_event', { p_id: Number(id) }); let flt = 'all'; let q = '';
   const save = async (items) => { try { D = await admRpc('lab_admin_att_mark', { p_event: Number(id), p_items: items }); draw(); } catch (e) { handleErr(e); } };
   const draw = () => {
@@ -344,6 +409,7 @@ route(/^\/admin\/attendance\/(\d+)$/, async (id) => {
         }; } });
     };
   };
+  $('#evRep').onclick = () => openRepeatModal(D, () => {});
   $('#evEd').onclick = () => {
     const e = D.event;
     modal({ title: 'Ubah acara', body: `<form id="evf" class="col"><label class="f">Judul<input class="inp" name="title" value="${esc(e.title)}"></label>
