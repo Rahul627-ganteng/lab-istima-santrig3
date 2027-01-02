@@ -1370,3 +1370,4 @@ body.kc-on{user-select:none;-webkit-user-select:none}
 .rp-d{display:inline-flex;align-items:center;gap:6px}.rp-d small{opacity:.6}
 .rp-d button{border:0;background:transparent;font-size:16px;line-height:1;cursor:pointer;color:var(--muted);padding:0 2px}
 .rp-d button:hover{color:var(--bad)}
+.mixt bdi.arw,.mixt.ar-l{font-family:var(--font-ar);font-size:1.16em}.mixt.ar-l bdi.arw{font-size:1em}

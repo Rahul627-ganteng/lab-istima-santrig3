@@ -22,20 +22,82 @@ const lessonRead = (id) => lsGet(`lab_lesson_${id}`) === '1';
 
 /* ---------- pengubah markdown materi ---------- */
 const AR_CH = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/;
-const AR_RUN = /(?:[._…]{2,}[ \t]*)?[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+(?:[\s،؛…()\-/._]+[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+)*(?:[ \t]*[._…]{2,})?/g; // titik isian (………) ikut ke dalam potongan Arab agar posisinya tidak terbalik
 function arShare(s) {
   const t = String(s || '').replace(/\[\[[^:\]]+:/g, '').replace(/[\s\d\p{P}\p{S}\p{M}\u0640]/gu, ''); if (!t) return 0;
   let n = 0; for (const c of t) if (AR_CH.test(c)) n++;
   return n / [...t].length;
 }
+/* Arah tulisan campuran. Penanda tebal/miring/garis bawah dijadikan karakter khusus (MK) yang "tembus pandang",
+   lalu satu kalimat Arab utuh dibungkus SATU <bdi>. Dengan begitu kata tebal, tanda kutip, titik isian, garis miring,
+   dan panah di tengah kalimat Arab tidak memecah kalimatnya menjadi potongan yang tersusun dari kiri. */
+const MK = '\uE000-\uE02F'; const U_KEYS = 'ABCDأبجد';
+const AR_WORD = new RegExp(`[\\u0600-\\u06FF\\u0750-\\u077F\\uFB50-\\uFDFF\\uFE70-\\uFEFF]+`, 'g');
+const mkStrip = (s) => s.replace(/[\uE000-\uE02F]/g, '');
+const mkClose = (c) => c === '\uE001' || c === '\uE005' || (c >= '\uE020' && c <= '\uE027');
+const mkIs = (c) => c >= '\uE000' && c <= '\uE02F';
+const PAIRS = { '(': ')', '«': '»', '“': '”' };
+function arSpans(t) {
+  const W = [...t.matchAll(AR_WORD)].map((m) => ({ a: m.index, z: m.index + m[0].length, n: /[\u0620-\u064A\u0671-\u06D3]/.test(m[0]) ? 1 : 0 }));
+  if (!W.length) return [];
+  const gap = (x, y) => mkStrip(t.slice(x.z, y.a)).trim();
+  const merge = (L, ok) => L.reduce((o, w) => { const p = o[o.length - 1]; if (p && ok(gap(p, w), p, w)) { p.z = w.z; p.n += w.n; } else o.push({ ...w }); return o; }, []);
+  const nextCh = (i) => mkStrip(t.slice(i)).trimStart()[0] || '';
+  const latin = (c) => /[A-Za-zÀ-ɏ]/.test(c);
+  let S = merge(W, (g) => !/[A-Za-zÀ-ɏ:=+,;·→←&]/.test(g) && (!/(^|[^.])\.($|[^.])/.test(g) || /^[»”)"]*\.\s*\/$/.test(g)));
+  S = merge(S, (g, p, w) => (/^[.»”)"]*[→←]$/.test(g) && !latin(nextCh(w.z))) || (/^[»”"]?\.[«“"]?$/.test(g) && p.n >= 3 && w.n >= 3) || (g === ':' && p.n <= 2 && w.n >= 2 && !/[A-Za-z]\s*$/.test(mkStrip(t.slice(0, p.a))) && nextCh(w.z) !== '('));
+  const count = (s, c) => s.split(c).length - 1;
+  S.forEach((p, i) => {
+    const lo = i ? S[i - 1].z : 0; const hi = i + 1 < S.length ? S[i + 1].a : t.length;
+    let m = t.slice(lo, p.a).match(/[._…]{2,}[\s\uE000-\uE02F]*$|…[\s\uE000-\uE02F]*$/); if (m) p.a -= m[0].length;
+    m = t.slice(p.z, hi).match(/^[\s\uE000-\uE02F]*(?:[«"“][.…_]+[»"”]|[._…]{2,}|…)[!]?/); if (m) p.z += m[0].length;
+    const eat = (c) => { let k = p.z; while (k < hi && mkClose(t[k])) k++; if (t[k] === c) { p.z = k + 1; return true; } return false; };
+    const back = (c) => { let k = p.a - 1; while (k >= lo && mkIs(t[k])) k--; if (t[k] === c) { p.a = k; return true; } return false; };
+    for (let r = 0; r < 2; r++) {
+      Object.entries(PAIRS).forEach(([o, c]) => { const s = t.slice(p.a, p.z); if (count(s, o) > count(s, c)) eat(c); else if (count(s, o) < count(s, c)) back(o); });
+      if (count(t.slice(p.a, p.z), '"') % 2) eat('"') || back('"');
+    }
+    eat('!');
+    // titik akhir kalimat Arab ikut ke kiri, bukan tertinggal di kanan
+    const pre = mkStrip(t.slice(0, p.a)).trimEnd(); const rest = mkStrip(t.slice(p.z));
+    if (p.n >= 2 && (!pre || /[:/.→←]$/.test(pre)) && /^\.(\s|$)/.test(rest)) eat('.');
+    while (p.z < hi && mkClose(t[p.z])) p.z++;
+  });
+  return S;
+}
+function laSpans(t) { // potongan Latin di dalam baris Arab; isi kurung yang memuat kata Latin selalu satu potongan
+  const P = [...t.matchAll(/\([^()]*[A-Za-zÀ-ɏ][^()]*\)/g)].map((m) => ({ a: m.index, z: m.index + m[0].length, p: 1 }));
+  const W = [...t.matchAll(/[A-Za-zÀ-ɏʿʾ‘’'-]*[A-Za-zÀ-ɏ][A-Za-zÀ-ɏʿʾ‘’'-]*/g)].map((m) => ({ a: m.index, z: m.index + m[0].length })).filter((w) => !P.some((x) => w.a >= x.a && w.a < x.z));
+  const S = W.reduce((o, w) => { const q = o[o.length - 1]; if (q && !/[()=·/|→←«»]/.test(t.slice(q.z, w.a))) q.z = w.z; else o.push({ ...w }); return o; }, []);
+  S.forEach((w) => { const m = t.slice(w.z).match(/^\s*(?:[.…]{2,}|[…?])$/); if (m) w.z += m[0].length; });
+  return S.concat(P).sort((x, y) => x.a - y.a);
+}
 function mdInline(s) {
-  if (isRtl(s)) s = String(s).replace(/→/g, '←');
-  let h = esc(s).replace(/\[\[([A-Dأبجد]):([^\]]+)\]\]/g, (m, k, w) => `<u class="ls-u">${w}<sub>${k}</sub></u>`);
-  if (AR_CH.test(h)) h = h.replace(AR_RUN, (m) => `<bdi class="arw" lang="ar" dir="rtl">${m}</bdi>`);
-  return h.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*\w])\*(?!\s)([^*\n]+?)\*(?!\*)/g, '$1<i>$2</i>');
+  const rtl = isRtl(s);
+  let t = String(s ?? '').replace(/[\uE000-\uE02F]/g, '').replace(/\[\[([A-Dأبجد]):([^\]]+)\]\]/g, (m, k, w) => `\uE002${w}${String.fromCharCode(0xE020 + U_KEYS.indexOf(k))}`);
+  t = t.replace(/\*\*(.+?)\*\*/g, '\uE000$1\uE001').replace(/(^|[^*\w])\*(?!\s)([^*\n]+?)\*(?!\*)/g, '$1\uE004$2\uE005');
+  if (rtl) t = t.replace(/→/g, '←');
+  const S = rtl ? laSpans(t) : arSpans(t); const open = rtl ? '<bdi dir="ltr">' : '<bdi class="arw" lang="ar" dir="rtl">';
+  const want = []; let on = []; let out = ''; let buf = '';
+  const flush = () => { if (!buf) return; for (let i = on.length; i < want.length; i++) { out += want[i] === 'u' ? '<u class="ls-u">' : `<${want[i]}>`; on.push(want[i]); } out += esc(buf); buf = ''; };
+  const shut = (n) => { flush(); while (on.length > n) out += `</${on.pop()}>`; };
+  let k = 0;
+  for (let i = 0; i <= t.length; i++) {
+    if (S[k] && i === S[k].z) { shut(0); out += '</bdi>'; k++; }
+    if (i === t.length) break;
+    if (S[k] && i === S[k].a) { shut(0); out += open; }
+    let c = t[i];
+    if (!mkIs(c)) { if (!rtl && c === '→' && S[k] && i > S[k].a) c = '←'; buf += c; continue; }
+    if (c === '\uE000' || c === '\uE002' || c === '\uE004') { flush(); want.push(c === '\uE000' ? 'b' : c === '\uE002' ? 'u' : 'i'); continue; }
+    flush(); if (c >= '\uE020') out += `<sub>${U_KEYS[c.charCodeAt(0) - 0xE020]}</sub>`;
+    want.pop(); shut(want.length);
+  }
+  shut(0);
+  return out;
 }
 const isRtl = (s) => { const m = String(s || '').replace(/\[\[[^:\]]+:/g, '').match(/\p{L}/u); return !!m && AR_CH.test(m[0]) && arShare(s) > 0.6; };
-const dirCls = (s) => (isRtl(s) ? ' class="arx" dir="rtl"' : ' dir="auto"');
+const dirCls = (s) => (isRtl(s) ? ' class="arx" dir="rtl"' : ' dir="ltr"');
+/* teks bebas berbahasa Indonesia yang memuat Arab (pembahasan, petunjuk, tujuan soal) */
+const mixT = (s) => (AR_CH.test(String(s ?? '')) ? `<span class="mixt${isRtl(s) ? ' ar-l' : ''}" dir="${isRtl(s) ? 'rtl' : 'ltr'}" data-noi18n>${mdInline(s)}</span>` : esc(s));
 function mdTable(rows) {
   const cells = (r) => r.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
   const body = rows.filter((r) => !/^\|[\s:|-]+\|?$/.test(r));
@@ -53,7 +115,7 @@ function mdCek(lines, lang, base) {
   });
   const keys = lang === 'ar' ? ['أ', 'ب', 'ج', 'د'] : ['A', 'B', 'C', 'D'];
   return `<div class="ls-cek"><div class="ls-cek-h">✅ Cek pemahaman <small>pilih jawaban, penjelasan muncul setelahnya</small></div>${items.map((it, n) => `<div class="ls-ci" data-ci="${base + n}"><p class="ls-cq"${dirCls(it.q)}><b>${base + n + 1}.</b> ${mdInline(it.q)}</p>
-    <div class="ls-co"${it.o.length && it.o.every((o) => isRtl(o.t)) ? ' dir="rtl"' : ''}>${it.o.map((o, i) => `<button type="button" class="ls-opt${isRtl(o.t) ? ' arx' : ''}" data-ok="${o.ok ? 1 : 0}" dir="${isRtl(o.t) ? 'rtl' : 'ltr'}"><span class="k">${keys[i] || i + 1}</span><span dir="auto">${mdInline(o.t)}</span></button>`).join('')}</div>
+    <div class="ls-co"${it.o.length && it.o.every((o) => isRtl(o.t)) ? ' dir="rtl"' : ''}>${it.o.map((o, i) => `<button type="button" class="ls-opt${isRtl(o.t) ? ' arx' : ''}" data-ok="${o.ok ? 1 : 0}" dir="${isRtl(o.t) ? 'rtl' : 'ltr'}"><span class="k">${keys[i] || i + 1}</span><span>${mdInline(o.t)}</span></button>`).join('')}</div>
     <div class="ls-ce hidden"${dirCls(it.ex)}>${mdInline(it.ex)}</div></div>`).join('')}</div>`;
 }
 function mdLesson(src, lang, opt = {}) {
@@ -119,7 +181,7 @@ route(/^\/prep\/lesson\/(\d+)$/, async (id) => {
       <div class="lsn-ic">${sec.ic}</div>
       <div style="flex:1;min-width:240px"><div class="row mb8"><span class="chip" style="background:rgba(255,255,255,.18);color:#fff">${E} · ${esc(sec.id)}</span>${cefrChip(B.cefr || 'A2', 'Target')}<span class="chip" style="background:rgba(255,255,255,.18);color:#fff">Jenjang ${esc(B.name || '')}</span></div>
         <h1 class="mb0 ${ar ? 'ar-inline' : ''}" dir="auto">${esc(u.title)}</h1>${u.title_id ? `<div class="lsn-sub">${esc(u.title_id)}</div>` : ''}
-        ${u.summary ? `<p class="lsn-sum">${esc(u.summary)}</p>` : ''}
+        ${u.summary ? `<p class="lsn-sum">${mixT(u.summary)}</p>` : ''}
         <div class="row mt8"><a class="btn pz-go" href="#/present/${lang}/set-${u.id}">🎬 Presentasikan</a><a class="btn pz-go ghost2" href="#/susun/${lang}/${u.level}">🧩 Satu level</a><small style="color:rgba(255,255,255,.8)">Slide otomatis dari panduan materi ini untuk TV lab</small></div></div>
       <div class="lsn-stat"><div><b>${num(st.tries || 0)}</b><small>kali kuis</small></div><div><b>${st.best != null ? num(st.best) : '–'}</b><small>nilai terbaik</small></div><div>${starsHTML(st.stars || 0)}<small>bintang</small></div></div></div></section>
     <div class="lsn-steps">${steps.map(([n, t, c]) => `<div class="lsn-step ${c}"><span>${c === 'done' ? '✓' : n}</span>${esc(t)}</div>`).join('<i class="lsn-arr">›</i>')}</div>
@@ -128,8 +190,8 @@ route(/^\/prep\/lesson\/(\d+)$/, async (id) => {
       <aside class="lsn-toc no-print"><div class="lsn-toc-in"><b>Isi materi</b>${L.toc.map(([tid, h]) => `<a href="javascript:void(0)" data-to="${tid}"${dirCls(h)}>${mdInline(h)}</a>`).join('')}
         ${L.cek ? `<div class="lsn-prog"><div class="row between"><small>Cek pemahaman</small><small id="lsCnt">0/${L.cek}</small></div><div class="bar"><i id="lsBar" style="width:0"></i></div></div>` : ''}
         <a class="btn w100 mt8" href="#lsCta" data-to="lsCta" data-cta>Ke kuis ↓</a></div></aside>
-      <article class="card lsn-body" data-noi18n lang="id">${u.lesson ? L.html : `<div class="ls-box ls-tip"><div class="ls-box-h">💡 Strategi</div><p>${esc(u.guide || 'Materi untuk set ini sedang disiapkan. Baca petunjuk di halaman kuis.')}</p></div>`}
-        ${u.lesson && u.guide ? `<div class="ls-box ls-tip"><div class="ls-box-h">📌 Ringkasan strategi</div><p dir="auto">${mdInline(u.guide)}</p></div>` : ''}</article>
+      <article class="card lsn-body" data-noi18n lang="id">${u.lesson ? L.html : `<div class="ls-box ls-tip"><div class="ls-box-h">💡 Strategi</div><p>${mixT(u.guide || 'Materi untuk set ini sedang disiapkan. Baca petunjuk di halaman kuis.')}</p></div>`}
+        ${u.lesson && u.guide ? `<div class="ls-box ls-tip"><div class="ls-box-h">📌 Ringkasan strategi</div><p${dirCls(u.guide)}>${mdInline(u.guide)}</p></div>` : ''}</article>
     </div>
     <div class="card lsn-cta" id="lsCta"><div class="lsn-cta-ic">📝</div><div style="flex:1;min-width:240px"><h3 class="mb0">Siap mengerjakan kuis?</h3>
       <p class="muted mb0">Kuis berisi <b>${u.qcount} soal</b> ${esc(sec.id.toLowerCase())} yang memakai materi di atas. Nilai, bintang, dan pembahasan langsung keluar setelah dikumpulkan. Kerjakan setelah kamu paham targetnya.</p>

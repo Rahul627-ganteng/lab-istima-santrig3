@@ -49,7 +49,7 @@ function latihItemHTML(it, lang, no) {
       <div class="ls-au-tr hidden"${dirCls(it.au)}>${it.au.split('|').map((x) => `<span${dirCls(x)}>${mdInline(x.trim())}</span>`).join('')}</div></div>` : '';
   const ps = it.ps ? `<div class="ls-ps"${dirCls(it.ps)}>${mdInline(it.ps)}</div>` : '';
   return `<div class="ls-ci" data-ci="${no}" data-id="${esc(it.id)}">${au}${ps}<p class="ls-cq"${dirCls(it.q)}><b>${no + 1}.</b> ${mdInline(it.q)}</p>
-    <div class="ls-co"${rtlO ? ' dir="rtl"' : ''}>${it.o.map((o, i) => `<button type="button" class="ls-opt${isRtl(o[0]) ? ' arx' : ''}" data-ok="${o[1] ? 1 : 0}" dir="${isRtl(o[0]) ? 'rtl' : 'ltr'}"><span class="k">${keys[i]}</span><span dir="auto">${mdInline(o[0])}</span></button>`).join('')}</div>
+    <div class="ls-co"${rtlO ? ' dir="rtl"' : ''}>${it.o.map((o, i) => `<button type="button" class="ls-opt${isRtl(o[0]) ? ' arx' : ''}" data-ok="${o[1] ? 1 : 0}" dir="${isRtl(o[0]) ? 'rtl' : 'ltr'}"><span class="k">${keys[i]}</span><span>${mdInline(o[0])}</span></button>`).join('')}</div>
     <div class="ls-ce hidden"${dirCls(it.ex)}>${mdInline(it.ex)}</div></div>`;
 }
 function latihHTML(items, lang, o = {}) {

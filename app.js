@@ -803,7 +803,7 @@ function prepPanel(u, data, gi) {
   const passage = u.passage ? `<div class="card passage"><div class="card-h"><h3>📖 ${ar ? 'النَّصُّ' : 'Reading passage'}</h3><small>${esc(u.title_id || '')}</small></div><div class="ptext ${ar ? 'ar' : ''}" dir="${ar ? 'rtl' : 'ltr'}">${esc(u.passage).split(/\n\s*\n/).map((x) => `<p>${x.replace(/\n/g, '<br>')}</p>`).join('')}</div></div>` : '';
   const how = u.section === 'structure' ? `<div class="card sec-intro"><div class="row"><span class="sic big">${sec.ic}</span><div><h3 class="mb0">${esc(sec.id)}</h3><small class="${ar ? 'ar-inline' : 'muted'}">${esc(sec[data.lang])}</small></div></div>
       <ul class="steps mt8"><li>${T('Soal melengkapi: pilih kata/bentuk yang tepat untuk bagian kosong (……).')}</li><li>${T('Soal mencari kesalahan: empat bagian bergaris bawah diberi huruf')} ${ar ? 'أ ب ج د' : 'A B C D'}. ${T('Pilih SATU yang salah.')}</li><li>${T('Tentukan dulu subjek & kata kerja (atau kedudukan i‘rab), baru lihat pilihannya.')}</li></ul></div>` : '';
-  return `${head}${passage}${how}${u.guide ? `<div class="card soft" style="padding:12px 14px;font-size:14px"><b>📌 ${T('Strategi')}:</b> ${esc(u.guide)}</div>` : ''}<div class="source"><div class="ic">i</div><div><b>${T('Sumber')}:</b> ${esc(u.source_name)}${u.license_note ? `<br><span class="muted">${esc(u.license_note)}</span>` : ''}</div></div>`;
+  return `${head}${passage}${how}${u.guide ? `<div class="card soft" style="padding:12px 14px;font-size:14px"><b>📌 ${T('Strategi')}:</b> ${mixT(u.guide)}</div>` : ''}<div class="source"><div class="ic">i</div><div><b>${T('Sumber')}:</b> ${esc(u.source_name)}${u.license_note ? `<br><span class="muted">${esc(u.license_note)}</span>` : ''}</div></div>`;
 }
 function ttsBox(id, lang, rate = 1) {
   return `<div class="audiobox tts" id="${id}"><div class="aud-ic">🔊</div><div class="aud-t">${T('Audio simakan')}</div>
@@ -819,9 +819,9 @@ function renderPlayer(gi) {
   const readAloud = `<div class="novideo"><div><div style="font-size:40px">📖</div><h3 style="color:#fff">Dibacakan ustadz/ustadzah</h3><p style="color:#BFD4FB">Materi stage ini berupa teks bacaan dari sumbernya (tanpa video). Simak bacaan ustadz/ustadzah lewat headset, lalu kerjakan soalnya.</p></div></div>`;
   $('#pv').innerHTML = `${P.data.groups.length > 1 ? `<div class="row between"><b>Materi ${gi + 1} dari ${P.data.groups.length}</b><small class="${lang === 'ar' ? 'ar-inline' : ''}">${u.track === 'prep' && SECTION[u.section] ? `${SECTION[u.section].ic} ${esc(SECTION[u.section].id)} · ` : `Stage ${u.seq}: `}${esc(u.title)}</small></div>` : ''}
     <div class="player">${src ? mediaTag(src, 'vid', 'oncontextmenu="return false"') + ctl : text ? ttsBox('tts', lang) : readAloud}</div>
-    ${u.guide && P.data.kind === 'unit' ? `<div class="card soft" style="padding:12px 14px;font-size:14px"><b>📌 ${T('Petunjuk stage')}:</b> ${esc(u.guide)}</div>` : ''}
+    ${u.guide && P.data.kind === 'unit' ? `<div class="card soft" style="padding:12px 14px;font-size:14px"><b>📌 ${T('Petunjuk stage')}:</b> ${mixT(u.guide)}</div>` : ''}
     <div class="source"><div class="ic">i</div><div><b>Sumber:</b> ${esc(u.source_name)}${/^https?:/.test(u.source_url || '') ? ` — <a href="${esc(u.source_url)}" target="_blank" rel="noopener">${esc(shortUrl(u.source_url))}</a>` : ''}${u.license_note ? `<br><span class="muted">${esc(u.license_note)}</span>` : ''}</div></div>
-    ${u.summary && P.data.kind === 'unit' ? `<div class="card soft" style="padding:12px 14px;font-size:14px"><b>Tentang materi:</b> ${esc(u.summary)}</div>` : ''}
+    ${u.summary && P.data.kind === 'unit' ? `<div class="card soft" style="padding:12px 14px;font-size:14px"><b>Tentang materi:</b> ${mixT(u.summary)}</div>` : ''}
     <div id="goQwrap" class="goq ${P.unlocked[gi] && P.data.kind === 'unit' ? '' : 'hidden'}"><button class="btn ok w100" id="goQ">✓ ${T('Soal sudah terbuka')} — ${T('langsung ke soal')} →</button></div>
     ${vocabHTML(u, lang)}`;
   $('#goQ').onclick = goToQuestions;
@@ -878,7 +878,7 @@ const hasAns = (v) => v != null && String(v).trim() !== '';
 const wcount = (s) => (String(s || '').trim() ? String(s).trim().split(/\s+/).length : 0);
 function qHead(q, lang) {
   return `<div class="qmeta"><span class="chip cat-${q.skill}">${esc(skillName(q.skill, lang))}${lang === 'ar' && SKILL_AR[q.skill] ? ` · <span class="ar-inline">${SKILL_AR[q.skill]}</span>` : ''}</span><span class="chip gray">${esc(qtypeName(q.qtype, lang))}</span><span class="chip gray">${num(q.points, q.points % 1 ? 1 : 0)} ${T('poin')}</span></div>
-    ${q.objective ? `<div class="qobj">🎯 <b>${T('Tujuan')}:</b> ${esc(q.objective)}</div>` : ''}`;
+    ${q.objective ? `<div class="qobj">🎯 <b>${T('Tujuan')}:</b> ${mixT(q.objective)}</div>` : ''}`;
 }
 function renderQ() {
   const P = S.practice; if (!P) return;
@@ -969,7 +969,7 @@ function imlaSide() {
   return `<div class="card"><h3>${T('Butir')}</h3><div class="imla-list">${P.flat.map((q, i) => { const c = P.checked[q.id]; return `<button class="${i === P.idx ? 'cur' : ''} ${c ? (c.ok ? 'ok' : 'chk') : hasAns(P.ans[q.id]) ? 'ans' : ''}" data-j="${i}">${i + 1}${c ? `<small>${Math.round((c.sim ?? (c.pts / c.max)) * 100)}%</small>` : ''}</button>`; }).join('')}</div>
       <div class="mt16 row between"><small>${T('Diperiksa')}</small><b>${done} / ${tot}</b></div><div class="bar mt8"><i style="width:${Math.round(done * 100 / tot)}%"></i></div>
       <div class="row between mt8"><small>${T('Poin sementara')}</small><b>${num(pts, 1)} / ${num(mx, 1)}</b></div></div>
-    ${u.guide ? `<div class="card soft"><b>📌 ${T('Fokus stage ini')}</b><p style="margin:6px 0 0;font-size:14px">${esc(u.guide)}</p></div>` : ''}
+    ${u.guide ? `<div class="card soft"><b>📌 ${T('Fokus stage ini')}</b><p style="margin:6px 0 0;font-size:14px">${mixT(u.guide)}</p></div>` : ''}
     ${vocabHTML(u, lang)}
     <details class="card soft"><summary><b>❓ ${T('Cara mengerjakan')}</b></summary><ol style="font-size:14px;padding-left:18px">
       <li>${T('Pakai headset. Tekan ▶ Dengarkan utuh untuk mendengar seluruh kalimat.')}</li><li>${T('Tekan tombol potongan untuk mendengar bagian demi bagian sambil menulis.')}</li>
@@ -987,7 +987,7 @@ function renderImla() {
   $('#imSide').innerHTML = imlaSide();
   $('#imMain').innerHTML = `<div class="card imla-card">
     <div class="row between"><b>${T('Butir')} ${P.idx + 1} <span class="muted">${T('dari')} ${n}</span></b><span class="chip gray">${num(q.points, q.points % 1 ? 1 : 0)} ${T('poin')}</span></div>
-    ${q.objective ? `<div class="qobj">🎯 <b>${T('Tujuan')}:</b> ${esc(q.objective)}</div>` : ''}
+    ${q.objective ? `<div class="qobj">🎯 <b>${T('Tujuan')}:</b> ${mixT(q.objective)}</div>` : ''}
     ${q.hint ? `<div class="qobj">🔎 <b>${T('Perhatikan')}:</b> ${esc(q.hint)}</div>` : ''}
     <div class="imla-play">
       <button class="btn lg" id="pAll" ${left() === 0 ? 'disabled' : ''}>▶ ${T('Dengarkan utuh')} <small>(${T('sisa')} ${left()})</small></button>
@@ -1033,7 +1033,7 @@ function imlaResult(c, lang = 'ar') {
   const pct = Math.round((c.sim ?? 0) * 100); const L = lang === 'en' ? 'en' : 'ar'; const dir = L === 'ar' ? 'rtl' : 'ltr';
   return `<div class="imla-res ${c.ok ? 'ok' : ''}"><div class="row between"><b>${c.ok ? '✅' : '📝'} ${esc(c.fb || '')}</b><span class="chip ${c.ok ? 'ok' : pct >= 80 ? 'warn' : 'bad'}">${pct}% · ${num(c.pts, 1)}/${num(c.max, 1)} ${T('poin')}</span></div>
     <div class="dlabel">${T('Tulisanmu (merah = salah, kuning = kurang, coret = lebih)')}</div><div class="diff ${L}" dir="${dir}">${diffHTML(c.a, c.model, L)}</div>
-    <div class="dlabel">${T('Seharusnya')}</div><div class="model ${L}" dir="${dir}">${esc(c.model || '')}</div>${c.note ? `<div class="expl">💡 ${esc(c.note)}</div>` : ''}</div>`;
+    <div class="dlabel">${T('Seharusnya')}</div><div class="model ${L}" dir="${dir}">${esc(c.model || '')}</div>${c.note ? `<div class="expl">💡 ${mixT(c.note)}</div>` : ''}</div>`;
 }
 async function submitImla(auto) {
   const P = S.practice; if (!P || P.done || P.sending) return;
@@ -1061,10 +1061,10 @@ function reviewHTML(review, lang, units = {}) {
         : `<div class="opts">${(q.options || []).map((o, j) => `<div class="opt ${ar ? 'ar' : ''} ${j === q.correct ? 'right' : (j === q.chosen ? 'wrong' : '')}" style="cursor:default"><span class="k">${keys[j]}</span><span>${esc(o)}</span></div>`).join('')}</div>`;
     return `<div class="review-item ${q.ok ? 'ok' : 'no'}"><div class="row between"><b>Soal ${i + 1} ${st}</b><small class="muted">${units[q.unit_id] ? esc(units[q.unit_id]) + ' · ' : ''}${esc(skillName(q.skill, lang))} · ${esc(qtypeName(q.qtype || 'mcq', lang))} · ${num(q.pts, 1)}/${num(q.max, 1)} ${T('poin')}</small></div>
       ${q.qtype === 'imla' ? '' : `<div class="qprompt ${ar ? 'ar' : ''}" style="font-size:${ar ? 21 : 16}px;margin:8px 0 12px">${fmtQ(q.prompt)}</div>`}
-      ${q.objective ? `<small class="muted">🎯 ${esc(q.objective)}</small>` : ''}
+      ${q.objective ? `<small class="muted">🎯 ${mixT(q.objective)}</small>` : ''}
       ${body}
       ${q.tchr ? `<div class="tchr">📝 <b>${T('Catatan ustadz/ustadzah')}:</b> ${esc(q.tchr)}</div>` : ''}
-      ${q.explanation ? `<div class="expl">💡 ${esc(q.explanation)}</div>` : ''}</div>`;
+      ${q.explanation ? `<div class="expl">💡 ${mixT(q.explanation)}</div>` : ''}</div>`;
   }).join('');
 }
 function showResult(r, data) {
