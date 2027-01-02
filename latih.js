@@ -8,7 +8,7 @@
 const LATIH = { data: {} };
 function loadLatih(lang) {
   if (!LATIH.data[lang]) {
-    LATIH.data[lang] = fetch(`data/latih-${lang}.json?v=1`).then((r) => { if (!r.ok) throw new Error('Bank latihan belum tersedia.'); return r.json(); }).then((j) => {
+    LATIH.data[lang] = fetch(`data/latih-${lang}.json?v=2`).then((r) => { if (!r.ok) throw new Error('Bank latihan belum tersedia.'); return r.json(); }).then((j) => {
       const byT = {}; const all = [];
       Object.entries(j.items || {}).forEach(([tid, list]) => { byT[tid] = list.map((it, i) => { const x = { ...it, id: `${tid}#${i}`, tid }; all.push(x); return x; }); });
       return { byT, all };

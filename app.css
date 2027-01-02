@@ -1371,3 +1371,7 @@ body.kc-on{user-select:none;-webkit-user-select:none}
 .rp-d button{border:0;background:transparent;font-size:16px;line-height:1;cursor:pointer;color:var(--muted);padding:0 2px}
 .rp-d button:hover{color:var(--bad)}
 .mixt bdi.arw,.mixt.ar-l{font-family:var(--font-ar);font-size:1.16em}.mixt.ar-l bdi.arw{font-size:1em}
+bdi.lg{display:inline-block;max-width:100%}bdi.arw.lg{text-align:right}bdi.lg[dir=ltr]{text-align:left}
+.arx bdi[dir=ltr],.mixt.ar-l bdi[dir=ltr]{font-family:var(--font);font-size:.8em}
+.ls-u{white-space:nowrap}.ls-tbl .tbl .t-ar{text-align:right}.ls-tbl[dir=rtl] .tbl td:not(.t-ar),.ls-tbl[dir=rtl] .tbl th:not(.t-ar){text-align:left}
+.ls-list:not([dir=rtl])>li.arx{list-style-position:inside}

@@ -56,7 +56,9 @@ function arSpans(t) {
       Object.entries(PAIRS).forEach(([o, c]) => { const s = t.slice(p.a, p.z); if (count(s, o) > count(s, c)) eat(c); else if (count(s, o) < count(s, c)) back(o); });
       if (count(t.slice(p.a, p.z), '"') % 2) eat('"') || back('"');
     }
-    eat('!');
+    eat('!'); if (p.n >= 3) eat('?');
+    // kurung/kutip yang mengapit potongan Arab ikut masuk, supaya tidak tertinggal di baris lain
+    Object.entries({ ...PAIRS, '"': '"' }).forEach(([o, c]) => { const a0 = p.a; const z0 = p.z; if (back(o) && !eat(c)) { p.a = a0; p.z = z0; } });
     // titik akhir kalimat Arab ikut ke kiri, bukan tertinggal di kanan
     const pre = mkStrip(t.slice(0, p.a)).trimEnd(); const rest = mkStrip(t.slice(p.z));
     if (p.n >= 2 && (!pre || /[:/.→←]$/.test(pre)) && /^\.(\s|$)/.test(rest)) eat('.');
@@ -76,7 +78,8 @@ function mdInline(s) {
   let t = String(s ?? '').replace(/[\uE000-\uE02F]/g, '').replace(/\[\[([A-Dأبجد]):([^\]]+)\]\]/g, (m, k, w) => `\uE002${w}${String.fromCharCode(0xE020 + U_KEYS.indexOf(k))}`);
   t = t.replace(/\*\*(.+?)\*\*/g, '\uE000$1\uE001').replace(/(^|[^*\w])\*(?!\s)([^*\n]+?)\*(?!\*)/g, '$1\uE004$2\uE005');
   if (rtl) t = t.replace(/→/g, '←');
-  const S = rtl ? laSpans(t) : arSpans(t); const open = rtl ? '<bdi dir="ltr">' : '<bdi class="arw" lang="ar" dir="rtl">';
+  const S = rtl ? laSpans(t) : arSpans(t); const words = (x) => t.slice(x.a, x.z).trim().split(/\s+/).length; // potongan ≥ 2 kata dibuat blok utuh (.lg) supaya tidak terputus lalu bersambung di sisi yang salah
+  const open = (x) => (rtl ? `<bdi${words(x) > 1 ? ' class="lg"' : ''} dir="ltr">` : `<bdi class="arw${words(x) > 1 ? ' lg' : ''}" lang="ar" dir="rtl">`);
   const want = []; let on = []; let out = ''; let buf = '';
   const flush = () => { if (!buf) return; for (let i = on.length; i < want.length; i++) { out += want[i] === 'u' ? '<u class="ls-u">' : `<${want[i]}>`; on.push(want[i]); } out += esc(buf); buf = ''; };
   const shut = (n) => { flush(); while (on.length > n) out += `</${on.pop()}>`; };
@@ -84,9 +87,9 @@ function mdInline(s) {
   for (let i = 0; i <= t.length; i++) {
     if (S[k] && i === S[k].z) { shut(0); out += '</bdi>'; k++; }
     if (i === t.length) break;
-    if (S[k] && i === S[k].a) { shut(0); out += open; }
+    if (S[k] && i === S[k].a) { shut(0); out += open(S[k]); }
     let c = t[i];
-    if (!mkIs(c)) { if (!rtl && c === '→' && S[k] && i > S[k].a) c = '←'; buf += c; continue; }
+    if (!mkIs(c)) { if (!rtl && S[k] && i > S[k].a) { if (c === '→') c = '←'; else if (c === '?') c = '؟'; } buf += c; continue; }
     if (c === '\uE000' || c === '\uE002' || c === '\uE004') { flush(); want.push(c === '\uE000' ? 'b' : c === '\uE002' ? 'u' : 'i'); continue; }
     flush(); if (c >= '\uE020') out += `<sub>${U_KEYS[c.charCodeAt(0) - 0xE020]}</sub>`;
     want.pop(); shut(want.length);
@@ -102,8 +105,12 @@ function mdTable(rows) {
   const cells = (r) => r.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
   const body = rows.filter((r) => !/^\|[\s:|-]+\|?$/.test(r));
   if (!body.length) return '';
-  const [h, ...rest] = body;
-  return `<div class="tbl-wrap ls-tbl"><table class="tbl"${cells(h).every((c) => !c || isRtl(c)) ? ' dir="rtl"' : ''}><thead><tr>${cells(h).map((c) => `<th${dirCls(c)}>${mdInline(c)}</th>`).join('')}</tr></thead><tbody>${rest.map((r) => `<tr>${cells(r).map((c) => `<td${dirCls(c)}>${mdInline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const [h, ...rest] = body.map(cells);
+  // kolom Arab = mayoritas isinya Arab. Dua kolom Arab pertama berurutan (mubtada' + khabar, mufrad + jamak, salah + benar) dibaca dari kanan, jadi tabelnya ikut dari kanan.
+  const arCol = h.map((_, k) => { const v = rest.map((r) => r[k] || '').filter(Boolean); return v.length > 0 && v.filter(isRtl).length >= v.length * 0.6; });
+  const rtl = h.every((c) => !c || isRtl(c)) || (arCol[0] && arCol[1]);
+  const at = (c, k) => { const r = isRtl(c); const cl = [r ? 'arx' : '', arCol[k] ? 't-ar' : ''].filter(Boolean).join(' '); return `${cl ? ` class="${cl}"` : ''} dir="${r ? 'rtl' : 'ltr'}"`; };
+  return `<div class="tbl-wrap ls-tbl"${rtl ? ' dir="rtl"' : ''}><table class="tbl"><thead><tr>${h.map((c, k) => `<th${at(c, k)}>${mdInline(c)}</th>`).join('')}</tr></thead><tbody>${rest.map((r) => `<tr>${r.map((c, k) => `<td${at(c, k)}>${mdInline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 const BOX = { tujuan: ['🎯', 'Target belajar'], tip: ['💡', 'Strategi'], awas: ['⚠️', 'Jebakan yang sering terjadi'] };
 function mdCek(lines, lang, base) {
@@ -141,7 +148,7 @@ function mdLesson(src, lang, opt = {}) {
       if (/^[-*] /.test(t) || /^\d+[.)] /.test(t)) {
         const ol = /^\d/.test(t); const re = ol ? /^\d+[.)] / : /^[-*] /; const it = [];
         while (i < lines.length && re.test(lines[i].trim())) it.push(lines[i++].trim().replace(re, ''));
-        out += `<${ol ? 'ol' : 'ul'} class="ls-list">${it.map((x) => `<li${dirCls(x)}>${mdInline(x)}</li>`).join('')}</${ol ? 'ol' : 'ul'}>`; continue;
+        out += `<${ol ? 'ol' : 'ul'} class="ls-list"${it.every(isRtl) ? ' dir="rtl"' : ''}>${it.map((x) => `<li${dirCls(x)}>${mdInline(x)}</li>`).join('')}</${ol ? 'ol' : 'ul'}>`; continue;
       }
       const buf = []; while (i < lines.length && lines[i].trim() && !STOP.test(lines[i].trim())) buf.push(lines[i++].trim());
       out += buf.length > 1 ? `<p class="ls-lines">${buf.map((x) => `<span${dirCls(x)}>${mdInline(x)}</span>`).join('')}</p>` : `<p${dirCls(buf[0])}>${mdInline(buf[0])}</p>`;
